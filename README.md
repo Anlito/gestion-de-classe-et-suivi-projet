@@ -1,5 +1,9 @@
 # Carnet de classe — gestion de classe et suivi de projet
 
+## Version 1.45.1 · Conseil de classe : plusieurs imports par matière (groupes) · 2 décembre 2026
+
+Demande du professeur : dans certaines matières, les avis arrivent en plusieurs fichiers (un par groupe). Une fois une matière importée, sa carte propose **+ Ajouter un groupe** (ajoute ou met à jour seulement les élèves du fichier, les autres groupes restent), **Tout réimporter** (remplace tous les avis du trimestre, après confirmation) et **Effacer**. La liste des fichiers importés (nom, nombre d’élèves, date) s’affiche sous les boutons. À l’import d’un groupe : élèves déjà importés gardés, élèves mis à jour, élèves encore sans avis ; « Associer dans l’ordre de la liste » ne propose que les élèves encore sans avis. Fichiers : conseil.js, screens/conseil.js, css/conseil.css, nav.js, sw.js. Vérifications : navigateur sur la démonstration : groupe 1 (6 élèves) puis groupe 2 (8 élèves dont 1 déjà importé) → 13 élèves, deux fichiers listés ; aucune erreur.
+
 ## Version 1.45.0 · Suivi PP : écran « Conseil de classe » simplifié · 2 décembre 2026
 
 Demande du professeur : voir en un seul endroit les avis de tous les professeurs, importés depuis les CSV de l’établissement, puis préparer l’appréciation globale de chaque élève avec une IA. Le récap de chaque classe PP a un bouton **Conseil de classe** (`#/pp/classe/<id>/conseil-de-classe`), avec un choix du trimestre et quatre onglets :

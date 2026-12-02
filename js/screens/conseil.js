@@ -49,12 +49,15 @@ function subjectCard(c, s, i, n) {
           <button class="cc-icon danger" data-click="removeSubject" data-id="${s.id}" aria-label="Retirer ${s.name}">${icon.trash}</button>`}
     </div>
     <div class="row-center wrap">
-      ${count ? html`<span class="chip pos">${count} élève${count > 1 ? 's' : ''} importé${count > 1 ? 's' : ''}</span><span class="muted small">${info?.importedAt ? 'le ' + fmtDate(info.importedAt) : ''}</span>`
+      ${count ? html`<span class="chip pos">${count} élève${count > 1 ? 's' : ''} importé${count > 1 ? 's' : ''}</span>`
         : html`<span class="chip warn">Avis non importés</span>`}
       <span class="spacer"></span>
-      ${count ? html`<button class="btn soft small" data-click="clearImport" data-id="${s.id}">Effacer</button>` : ''}
-      <button class="btn ${count ? 'soft' : 'accent'} small" data-click="startImport" data-id="${s.id}">${icon.download}${count ? 'Réimporter' : 'Importer un CSV'}</button>
+      ${count ? html`<button class="btn soft small" data-click="clearImport" data-id="${s.id}">Effacer</button>
+          <button class="btn soft small" data-click="startImport" data-id="${s.id}" data-mode="replace">Tout réimporter</button>
+          <button class="btn tint small" data-click="startImport" data-id="${s.id}" data-mode="add">+ Ajouter un groupe</button>`
+        : html`<button class="btn accent small" data-click="startImport" data-id="${s.id}" data-mode="replace">${icon.download}Importer un CSV</button>`}
     </div>
+    ${count ? html`<ul class="cc-files">${cs.importsOf(info).map(f => html`<li>${f.fileName || 'Fichier'} · ${f.count} élève${f.count > 1 ? 's' : ''} · ${fmtDate(f.at)}</li>`)}</ul>` : ''}
     <label class="lbl cc-lbl">Appréciation du professeur sur la classe
       <textarea class="field cc-classtext" rows="3" data-input="classText" data-change="classTextNow" data-id="${s.id}" placeholder="Ex. : classe agréable mais bavarde…">${info?.text || ''}</textarea></label>
   </article>`;
@@ -80,6 +83,9 @@ function tabMatieres(c) {
 function importView(c) {
   const imp = st.imp, subject = cs.subjects(c.id).find(s => s.id === imp.subjectId);
   const pupils = cs.pupils(c.id, st.t);
+  const add = imp.mode === 'add';
+  // Élèves déjà importés pour cette matière (autres groupes) : gardés en mode « Ajouter un groupe ».
+  const before = new Set(add ? cs.avisOfSubject(c.id, st.t, imp.subjectId).map(a => a.studentId) : []);
   let body = '';
   if (imp.table) {
     const sample = i => imp.table.rows.find(r => r[i])?.[i] || '';
@@ -94,7 +100,8 @@ function importView(c) {
     if (imp.rows) {
       const used = new Map(); imp.matches.forEach(id => id && used.set(id, (used.get(id) || 0) + 1));
       const unmatched = imp.matches.filter(x => !x).length, dup = [...used.values()].some(n => n > 1);
-      const missing = pupils.filter(p => !used.has(p.id));
+      const missing = pupils.filter(p => !used.has(p.id) && !before.has(p.id));
+      const updated = [...used.keys()].filter(id => before.has(id)).length;
       rowsView = html`<section class="panel cc-panel"><div class="panel-head row wrap"><span class="panel-title grow">3. Vérifier les élèves</span>
           <button class="btn soft small" data-click="matchOrder">Associer dans l’ordre de la liste</button></div>
         <div class="cc-pad">
@@ -102,9 +109,11 @@ function importView(c) {
             <span class="chip pos">${imp.rows.length - unmatched} reconnu${imp.rows.length - unmatched > 1 ? 's' : ''}</span>
             ${unmatched ? html`<span class="chip warn">${unmatched} à associer ou ignorer</span>` : ''}
             ${dup ? html`<span class="chip warn">Un élève est choisi deux fois</span>` : ''}
+            ${updated ? html`<span class="chip">${updated} déjà importé${updated > 1 ? 's' : ''} : mis à jour</span>` : ''}
             ${imp.skipped.length ? html`<span class="muted small">${imp.skipped.length} ligne${imp.skipped.length > 1 ? 's' : ''} sans nom écartée${imp.skipped.length > 1 ? 's' : ''} (totaux…)</span>` : ''}
           </div>
-          ${missing.length ? html`<p class="muted small">Élèves de la classe absents du fichier : ${missing.map(model.fullName).join(', ')}.</p>` : ''}
+          ${before.size ? html`<p class="muted small">${before.size} élève${before.size > 1 ? 's' : ''} déjà importé${before.size > 1 ? 's' : ''} avec un autre groupe ${before.size > 1 ? 'restent' : 'reste'} enregistré${before.size > 1 ? 's' : ''}.</p>` : ''}
+          ${missing.length ? html`<p class="muted small">${add ? 'Élèves encore sans avis pour cette matière' : 'Élèves de la classe absents du fichier'} : ${missing.map(model.fullName).join(', ')}.${add ? '' : ' S’ils sont dans un autre groupe, utilisez ensuite « + Ajouter un groupe ».'}</p>` : ''}
           <div class="cc-table-wrap"><table class="cc-table cc-import">
             <thead><tr><th>Dans le fichier</th><th>Élève du Carnet</th><th>Moy.</th><th>Pos.</th><th>Abs.</th><th>Appréciation</th></tr></thead>
             <tbody>${imp.rows.map((r, i) => html`<tr class="${!imp.matches[i] ? 'todo' : used.get(imp.matches[i]) > 1 ? 'dup' : ''}">
@@ -120,7 +129,7 @@ function importView(c) {
   }
   const n = imp.rows ? imp.matches.filter(Boolean).length : 0;
   return html`<main class="content cc-scroll" data-scroll="cc-import"><div class="cc-wrap">
-    <div class="row-center wrap"><h2 class="cc-h2 grow">Importer les avis · ${subject?.name || ''} · trimestre ${st.t}</h2></div>
+    <div class="row-center wrap"><h2 class="cc-h2 grow">${add ? 'Ajouter un groupe' : 'Importer les avis'} · ${subject?.name || ''} · trimestre ${st.t}</h2></div>
     <section class="panel cc-panel"><div class="panel-head row"><span class="panel-title grow">1. Choisir le fichier CSV</span></div>
       <div class="cc-pad row-center wrap">
         <label class="btn accent cc-file">${icon.download}Choisir un fichier<input type="file" accept=".csv,.txt,text/csv,text/plain" data-change="file" hidden></label>
@@ -319,7 +328,7 @@ export default {
       const undo = cs.clearImport(st.classId, st.t, el.dataset.id); refresh(); undoToast('Avis effacés', undo);
     },
     // Import
-    startImport(el) { flush(); st.imp = { subjectId: el.dataset.id, fileName: '', table: null, mapping: {}, rows: null, matches: [], skipped: [] }; refresh(); },
+    startImport(el) { flush(); st.imp = { subjectId: el.dataset.id, mode: el.dataset.mode || 'replace', fileName: '', table: null, mapping: {}, rows: null, matches: [], skipped: [] }; refresh(); },
     cancelImport() { st.imp = null; refresh(); },
     async file(el) {
       const f = el.files && el.files[0]; if (!f) return;
@@ -333,18 +342,21 @@ export default {
     mapField(el) { st.imp.mapping[el.dataset.key] = Number(el.value); recompute(db.get('classes', st.classId)); refresh(); },
     matchRow(el) { st.imp.matches[Number(el.dataset.i)] = el.value; refresh(); },
     async matchOrder() {
-      const pupils = cs.pupils(st.classId, st.t), n = st.imp.rows.length;
-      if (n !== pupils.length && !await confirmDialog({ title: 'Associer dans l’ordre ?', text: `Le fichier contient ${n} lignes et la classe ${pupils.length} élèves : vérifiez bien chaque ligne ensuite.`, ok: 'Associer' })) return;
+      // Pour un groupe de plus, on n'associe qu'aux élèves encore sans avis dans cette matière.
+      const done = new Set(st.imp.mode === 'add' ? cs.avisOfSubject(st.classId, st.t, st.imp.subjectId).map(a => a.studentId) : []);
+      const pupils = cs.pupils(st.classId, st.t).filter(p => !done.has(p.id)), n = st.imp.rows.length;
+      if (n !== pupils.length && !await confirmDialog({ title: 'Associer dans l’ordre ?', text: `Le fichier contient ${n} lignes pour ${pupils.length} élèves ${done.size ? 'encore sans avis' : 'dans la classe'} : vérifiez bien chaque ligne ensuite.`, ok: 'Associer' })) return;
       st.imp.matches = st.imp.rows.map((_, i) => pupils[i]?.id || ''); refresh();
     },
     async saveImport() {
       const imp = st.imp, ids = imp.matches.filter(Boolean);
       if (new Set(ids).size !== ids.length) { toast({ text: 'Un même élève est choisi pour deux lignes : corrigez avant d’enregistrer.', ms: 5000 }); return; }
-      const had = cs.avisOfSubject(st.classId, st.t, imp.subjectId).length;
-      if (had && !await confirmDialog({ title: 'Remplacer les avis déjà importés ?', text: `Les ${had} avis de cette matière pour le trimestre ${st.t} seront remplacés par ceux du fichier.`, ok: 'Remplacer' })) return;
+      const add = imp.mode === 'add', had = cs.avisOfSubject(st.classId, st.t, imp.subjectId).length;
+      if (!add && had && !await confirmDialog({ title: 'Remplacer tous les avis déjà importés ?', text: `Les ${had} avis de cette matière pour le trimestre ${st.t} (tous groupes) seront remplacés par ceux du fichier. Pour ajouter un autre groupe, utilisez plutôt « + Ajouter un groupe ».`, ok: 'Tout remplacer', danger: true })) return;
       const rows = imp.rows.map((r, i) => ({ ...r, studentId: imp.matches[i] })).filter(r => r.studentId);
-      const undo = cs.saveImport(st.classId, st.t, imp.subjectId, rows, imp.fileName);
-      st.imp = null; refresh(); undoToast(`${rows.length} avis enregistrés`, undo);
+      const undo = cs.saveImport(st.classId, st.t, imp.subjectId, rows, imp.fileName, { replaceAll: !add });
+      const total = cs.avisOfSubject(st.classId, st.t, imp.subjectId).length;
+      st.imp = null; refresh(); undoToast(add ? `${rows.length} avis ajoutés · ${total} élèves au total` : `${rows.length} avis enregistrés`, undo);
     },
     // IA
     ton(el) { st.ton = el.dataset.key; refresh(); },

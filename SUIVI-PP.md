@@ -97,7 +97,7 @@ Le résultat est meilleur sur l’enregistrement de test, mais certains mots res
 
 ## Conseil de classe (version simplifiée, 1.45.0)
 Dans **Récap classe**, cliquer sur **Conseil de classe**, puis choisir le trimestre en haut à droite.
-1. **Matières et avis** : ajouter les matières propres à la classe (LV1, LV2, latin, chorale…). Pour chaque matière, **Importer un CSV**, vérifier que chaque champ (Élève, Absences, Retards, Moyenne, Position, Appréciation) pointe vers la bonne colonne du fichier, associer les élèves non reconnus, puis **Enregistrer**. Noter l’appréciation du professeur sur la classe dans la carte de la matière.
+1. **Matières et avis** : ajouter les matières propres à la classe (LV1, LV2, latin, chorale…). Pour chaque matière, **Importer un CSV**, vérifier que chaque champ (Élève, Absences, Retards, Moyenne, Position, Appréciation) pointe vers la bonne colonne du fichier, associer les élèves non reconnus, puis **Enregistrer**. Matière en plusieurs groupes : importer le premier fichier, puis **+ Ajouter un groupe** pour chacun des suivants (**Tout réimporter** remplace tous les groupes). Noter l’appréciation du professeur sur la classe dans la carte de la matière.
 2. **Rédaction avec l’IA** : choisir le style, **Copier le texte** (anonyme) et le coller dans l’IA. Coller sa réponse dans le cadre B, **Lire la réponse**, puis **Enregistrer ces appréciations**.
 3. **Élève par élève** : relire et corriger l’appréciation globale (300 caractères), choisir la mention et noter ce qui se dit au conseil.
 4. **Tableau de la classe** : vue d’ensemble à projeter ou consulter pendant le conseil.

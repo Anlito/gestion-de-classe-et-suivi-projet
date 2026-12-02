@@ -61,24 +61,29 @@ export function setAvis(classId, studentId, t, subjectId, patch) {
   const cur = avis(studentId, t, subjectId);
   return db.commit(w => w.put(S, { ...(cur || { id: id('avis', studentId, t, subjectId), type: 'avis', classId, studentId, trimester: t, subjectId }), ...patch }));
 }
-// Enregistre un import : remplace les avis de la matière pour ce trimestre. rows : [{ studentId, abs, ret, moy, pos, app }].
-export function saveImport(classId, t, subjectId, rows, fileName) {
+// Enregistre un import. rows : [{ studentId, abs, ret, moy, pos, app }].
+// replaceAll : efface d'abord tous les avis de la matière pour ce trimestre ; sinon (un groupe de plus),
+// seuls les élèves présents dans le fichier sont ajoutés ou mis à jour.
+export function saveImport(classId, t, subjectId, rows, fileName, { replaceAll = true } = {}) {
   return db.commit(w => {
-    for (const r of avisOfSubject(classId, t, subjectId)) w.del(S, r.id);
+    if (replaceAll) for (const r of avisOfSubject(classId, t, subjectId)) w.del(S, r.id);
     for (const r of rows) {
       w.put(S, { id: id('avis', r.studentId, t, subjectId), type: 'avis', classId, studentId: r.studentId, trimester: t, subjectId,
         abs: r.abs || '', ret: r.ret || '', moy: r.moy || '', pos: r.pos || '', app: r.app || '' });
     }
-    const cur = classInfo(classId, t, subjectId);
+    const cur = classInfo(classId, t, subjectId), at = new Date().toISOString();
+    const entry = { fileName: fileName || '', at, count: rows.length };
     w.put(S, { ...(cur || { id: id('classe', classId, t, subjectId), type: 'classe', classId, trimester: t, subjectId, text: '' }),
-      fileName: fileName || '', importedAt: new Date().toISOString(), count: rows.length });
+      fileName: fileName || '', importedAt: at, imports: replaceAll ? [entry] : [...importsOf(cur), entry] });
   });
 }
+// Fichiers importés pour la matière (les imports d'avant la 1.45.1 n'en gardaient qu'un).
+export const importsOf = info => info?.imports || (info?.importedAt ? [{ fileName: info.fileName || '', at: info.importedAt, count: info.count || 0 }] : []);
 export function clearImport(classId, t, subjectId) {
   return db.commit(w => {
     for (const r of avisOfSubject(classId, t, subjectId)) w.del(S, r.id);
     const cur = classInfo(classId, t, subjectId);
-    if (cur) w.put(S, { ...cur, fileName: '', importedAt: null, count: 0 });
+    if (cur) w.put(S, { ...cur, fileName: '', importedAt: null, count: 0, imports: [] });
   });
 }
 
