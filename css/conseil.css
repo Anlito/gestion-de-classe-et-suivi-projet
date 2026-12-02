@@ -1,0 +1,97 @@
+/* conseil.css — Écran « Conseil de classe » du suivi PP (préfixe cc-). */
+.cc-tabs { flex-wrap: wrap; }
+.cc-tabs .segmented { margin-left: 0; flex-wrap: wrap; }
+.cc-progress { margin-left: auto; }
+.cc-trim { width: 150px; height: 44px; }
+.cc-scroll { padding: 16px; }
+.cc-wrap { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.cc-intro { max-width: 80ch; }
+.cc-h2 { font-size: 20px; font-weight: 800; margin: 0; }
+.cc-h3 { font-size: 16px; font-weight: 800; margin: 18px 0 8px; }
+.cc-pad { padding: 14px 16px; }
+.cc-panel { overflow: hidden; }
+.cc-warn { background: var(--warnTint); padding: 10px 12px; border-radius: 10px; font-size: 14px; margin: 0; }
+
+/* Matières */
+.cc-subjects { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+.cc-card { background: var(--surface); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.cc-card-head { display: flex; align-items: center; gap: 4px; min-height: 40px; }
+.cc-subject { font-size: 17px; }
+.cc-icon { width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink2); font-weight: 800; }
+.cc-icon:hover:not(:disabled) { background: var(--bg); }
+.cc-icon:disabled { opacity: .3; cursor: default; }
+.cc-icon.danger { color: var(--neg); }
+.cc-icon svg { width: 18px; height: 18px; }
+.cc-rename { flex: 1; height: 40px; }
+.cc-lbl { font-size: 14px; }
+.cc-classtext { font-size: 15px; font-weight: 400; }
+.cc-add { border: 2px dashed var(--line); background: transparent; }
+.cc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cc-chip { cursor: pointer; border: none; }
+.cc-chip:hover { background: var(--accentTint); color: var(--ink); }
+
+/* Import */
+.cc-file { cursor: pointer; }
+.cc-map { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 10px; }
+.cc-map .input { height: 46px; font-size: 15px; }
+.cc-table-wrap { overflow: auto; margin-top: 10px; border-radius: 12px; }
+.cc-table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.cc-table th, .cc-table td { padding: 8px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.cc-table thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; font-size: 13px; color: var(--ink2); }
+.cc-import tr.todo td { background: var(--warnTint); }
+.cc-import tr.dup td { background: var(--negTint); }
+.cc-who { height: 42px; font-size: 14px; max-width: 240px; }
+.cc-app-cell { min-width: 260px; color: var(--ink2); }
+.cc-foot { display: flex; justify-content: flex-end; gap: 10px; position: sticky; bottom: 0; padding: 10px 0; background: var(--bg); }
+
+/* IA */
+.cc-ia { display: grid; grid-template-columns: 1fr 1fr; align-items: start; max-width: 1400px; }
+.cc-export { font-family: ui-monospace, Consolas, monospace; font-size: 13px; background: var(--bg); }
+.cc-ai-list { display: flex; flex-direction: column; gap: 10px; }
+.cc-ai-item { padding: 10px 12px; border-radius: 12px; background: var(--bg); display: flex; flex-direction: column; gap: 4px; }
+
+/* Élève par élève */
+.cc-grid { display: grid; grid-template-columns: minmax(240px, 320px) 1fr; gap: 12px; padding: 12px; overflow: hidden; }
+.cc-list .panel-scroll { padding: 6px; }
+.cc-pupil { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; text-align: left; }
+.cc-pupil:hover { background: var(--bg); }
+.cc-pupil.on { background: var(--accentTint); }
+.cc-pupil .grow { display: flex; flex-direction: column; }
+.cc-pupil .face { width: 34px; height: 34px; }
+.cc-mini { font-size: 11px; padding: 2px 6px; }
+.cc-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ink2); flex: none; }
+.cc-dot.ok { background: var(--pos); border-color: var(--pos); }
+.cc-detail .panel-scroll { padding: 16px 18px; }
+.cc-who-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.cc-who-head .face { width: 56px; height: 56px; }
+.cc-who-head .grow { display: flex; flex-direction: column; gap: 6px; }
+.cc-bilan { background: var(--accentTint); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.cc-bilan .field { background: var(--surface); font-size: 16px; }
+.cc-globale { font-size: 17px !important; line-height: 1.45; }
+.cc-bilan-row { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.cc-bilan-row .input { background: var(--surface); height: 46px; min-width: 230px; }
+.cc-bilan-row .lbl { font-size: 14px; }
+.cc-count { font-size: 13px; font-weight: 700; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.cc-count.over { color: var(--neg); }
+.cc-avis { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.cc-avis-card { background: var(--bg); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.cc-avis-card p { margin: 0; line-height: 1.45; }
+.cc-avis-card.empty { opacity: .65; flex-direction: row; justify-content: space-between; align-items: center; }
+
+/* Tableau */
+.cc-overview td, .cc-overview th { white-space: nowrap; text-align: center; }
+.cc-overview tbody th, .cc-overview tfoot th { text-align: left; position: sticky; left: 0; background: var(--surface); }
+.cc-overview tbody tr { cursor: pointer; background: var(--surface); }
+.cc-overview tbody tr:hover td, .cc-overview tbody tr:hover th { background: var(--accentTint); }
+.cc-overview td.warn { color: var(--neg); font-weight: 700; }
+.cc-overview td.pos { color: var(--pos); font-weight: 700; }
+.cc-overview tfoot td, .cc-overview tfoot th { font-weight: 800; background: var(--bg); }
+
+@media (max-width: 900px) {
+  .cc-ia { grid-template-columns: 1fr; }
+  .cc-grid { display: flex; flex-direction: column; overflow: auto; }
+  .cc-grid > .panel { flex: none; }
+  .cc-list .panel-scroll { max-height: 260px; }
+  .cc-subjects { grid-template-columns: 1fr; }
+  .cc-progress { margin-left: 0; }
+}

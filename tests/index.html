@@ -66,7 +66,8 @@ import { tests as csvTests } from './pp-csv.test.js';
 import { tests as mergeTests } from './pp-import-merge.test.js';
 import { tests as papTests } from './pap.test.js';
 import { tests as bulletinsTests } from './bulletins.test.js';
-const tests = [...bulletinsTests,...papTests,...taskTests,...comparisonTests,...csvTests,...councilExportTests,...councilReviewTests,...councilProgressTests,...writingTests,...speechTests,...audioTests,...familyTests,...meetingTests,...alertTests,...icalTests, ...planningTests, ...syncTests, ...driveTests, ...pronoteTests, ...archivesTests, ...sallesTests, ...laboBlocsTests, ...ppTests, ...importTests,...recapTests];
+import { tests as conseilTests } from './conseil.test.js';
+const tests = [...conseilTests,...bulletinsTests,...papTests,...taskTests,...comparisonTests,...csvTests,...councilExportTests,...councilReviewTests,...councilProgressTests,...writingTests,...speechTests,...audioTests,...familyTests,...meetingTests,...alertTests,...icalTests, ...planningTests, ...syncTests, ...driveTests, ...pronoteTests, ...archivesTests, ...sallesTests, ...laboBlocsTests, ...ppTests, ...importTests,...recapTests];
 import { parseICS, STATUTS } from '../js/ical.js';
 tests.push(...mergeTests);
 

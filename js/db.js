@@ -12,7 +12,7 @@
 //   chiffré déposé sur Google Drive.
 
 const DB_NAME = 'carnet-de-classe';
-const DB_VERSION = 11; // 10 : suivi PP ; binaires partagés avec photos, identifiants pp-file-… · 11 : bulletins
+const DB_VERSION = 12; // 10 : suivi PP ; binaires partagés avec photos, identifiants pp-file-… · 11 : bulletins · 12 : conseil de classe
 export const SNAPSHOT_FORMAT = 2;
 // Réglages propres à cet appareil, jamais synchronisés (voir sync.js).
 export const LOCAL_META = new Set(['lastBackupAt', 'lastModified', 'sync']);
@@ -42,6 +42,7 @@ export const STORES = [
   'evenements',    // { date, debut, fin, type, titre, lieu, classId, note, serieId } — hors Pronote (réunions…), voir planning.js
   'salles',        // { name, type: 'ilots'|'rangees', tables, rangs, colonnes, parTable } — plans de salle, voir salles.js
   'bulletins',     // { studentId, classId, year, trimester, presence, levels, details, tendance, info, note } — voir bulletins.js
+  'conseil',       // matières, avis importés (CSV), appréciations globales et notes du conseil de classe — voir conseil.js
 ];
 
 let idb = null;

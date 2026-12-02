@@ -1,0 +1,131 @@
+// conseil.js — Données du conseil de classe (table « conseil »), synchronisées comme le reste du Carnet.
+//   matieres|classId                         { type:'matieres', classId, list:[{ id, name }] }
+//   classe|classId|t|subjectId               { type:'classe', classId, trimester, subjectId, text, fileName, importedAt, count }
+//   avis|studentId|t|subjectId               { type:'avis', classId, studentId, trimester, subjectId, abs, ret, moy, pos, app }
+//   eleve|studentId|t                        { type:'eleve', classId, studentId, trimester, globale, mention, notes }
+//   export|classId|t                         { type:'export', classId, trimester, codes:{ E01: studentId } }
+import * as db from './db.js';
+import * as model from './model.js';
+import { DEFAULT_SUBJECTS, average, hours } from './conseil-rules.js';
+
+const S = 'conseil';
+const id = (...parts) => parts.join('|');
+
+export function subjects(classId) {
+  const r = db.get(S, id('matieres', classId));
+  return r ? r.list : DEFAULT_SUBJECTS;
+}
+function saveSubjects(classId, list) {
+  return db.commit(w => w.put(S, { id: id('matieres', classId), type: 'matieres', classId, list }));
+}
+export function addSubject(classId, name) {
+  name = String(name || '').trim();
+  if (!name) throw new Error('Indiquez le nom de la matière.');
+  const list = subjects(classId);
+  if (list.some(s => s.name.toLocaleLowerCase('fr') === name.toLocaleLowerCase('fr'))) throw new Error('Cette matière existe déjà.');
+  return saveSubjects(classId, [...list, { id: 'm-' + db.uid().slice(0, 8), name }]);
+}
+export function renameSubject(classId, subjectId, name) {
+  name = String(name || '').trim();
+  if (!name) throw new Error('Indiquez le nom de la matière.');
+  return saveSubjects(classId, subjects(classId).map(s => (s.id === subjectId ? { ...s, name } : s)));
+}
+export function moveSubject(classId, subjectId, delta) {
+  const list = [...subjects(classId)], i = list.findIndex(s => s.id === subjectId), j = i + delta;
+  if (i < 0 || j < 0 || j >= list.length) return null;
+  [list[i], list[j]] = [list[j], list[i]];
+  return saveSubjects(classId, list);
+}
+// Retire la matière de la liste et efface ses avis et appréciations de classe (tous trimestres).
+export function removeSubject(classId, subjectId) {
+  const list = subjects(classId).filter(s => s.id !== subjectId);
+  return db.commit(w => {
+    w.put(S, { id: id('matieres', classId), type: 'matieres', classId, list });
+    for (const r of db.where(S, x => x.classId === classId && x.subjectId === subjectId)) w.del(S, r.id);
+  });
+}
+export const subjectHasData = (classId, subjectId) => db.where(S, x => x.classId === classId && x.subjectId === subjectId && (x.type === 'avis' || (x.type === 'classe' && x.text))).length > 0;
+
+// ---------- Appréciation de classe d'une matière ----------
+export const classInfo = (classId, t, subjectId) => db.get(S, id('classe', classId, t, subjectId)) || null;
+export function setClassText(classId, t, subjectId, text) {
+  const cur = classInfo(classId, t, subjectId);
+  if ((cur?.text || '') === text) return null;
+  return db.commit(w => w.put(S, { ...(cur || { id: id('classe', classId, t, subjectId), type: 'classe', classId, trimester: t, subjectId }), text }));
+}
+
+// ---------- Avis par élève ----------
+export const avis = (studentId, t, subjectId) => db.get(S, id('avis', studentId, t, subjectId)) || null;
+export const avisOfSubject = (classId, t, subjectId) => db.where(S, x => x.type === 'avis' && x.classId === classId && x.trimester === t && x.subjectId === subjectId);
+export function setAvis(classId, studentId, t, subjectId, patch) {
+  const cur = avis(studentId, t, subjectId);
+  return db.commit(w => w.put(S, { ...(cur || { id: id('avis', studentId, t, subjectId), type: 'avis', classId, studentId, trimester: t, subjectId }), ...patch }));
+}
+// Enregistre un import : remplace les avis de la matière pour ce trimestre. rows : [{ studentId, abs, ret, moy, pos, app }].
+export function saveImport(classId, t, subjectId, rows, fileName) {
+  return db.commit(w => {
+    for (const r of avisOfSubject(classId, t, subjectId)) w.del(S, r.id);
+    for (const r of rows) {
+      w.put(S, { id: id('avis', r.studentId, t, subjectId), type: 'avis', classId, studentId: r.studentId, trimester: t, subjectId,
+        abs: r.abs || '', ret: r.ret || '', moy: r.moy || '', pos: r.pos || '', app: r.app || '' });
+    }
+    const cur = classInfo(classId, t, subjectId);
+    w.put(S, { ...(cur || { id: id('classe', classId, t, subjectId), type: 'classe', classId, trimester: t, subjectId, text: '' }),
+      fileName: fileName || '', importedAt: new Date().toISOString(), count: rows.length });
+  });
+}
+export function clearImport(classId, t, subjectId) {
+  return db.commit(w => {
+    for (const r of avisOfSubject(classId, t, subjectId)) w.del(S, r.id);
+    const cur = classInfo(classId, t, subjectId);
+    if (cur) w.put(S, { ...cur, fileName: '', importedAt: null, count: 0 });
+  });
+}
+
+// ---------- Bilan de l'élève (appréciation globale, mention, notes du conseil) ----------
+export const eleve = (studentId, t) => db.get(S, id('eleve', studentId, t)) || null;
+export function setEleve(studentId, t, patch) {
+  const s = db.get('students', studentId);
+  if (!s) return null;
+  const cur = eleve(studentId, t);
+  if (cur && Object.keys(patch).every(k => (cur[k] || '') === (patch[k] || ''))) return null;
+  return db.commit(w => w.put(S, { ...(cur || { id: id('eleve', studentId, t), type: 'eleve', classId: s.classId, studentId, trimester: t, globale: '', mention: '', notes: '' }), ...patch }));
+}
+// Plusieurs appréciations globales d'un coup (réponse de l'IA). items : [{ studentId, globale }].
+export function setGlobales(t, items) {
+  return db.commit(w => {
+    for (const { studentId, globale } of items) {
+      const s = db.get('students', studentId); if (!s) continue;
+      const cur = eleve(studentId, t);
+      w.put(S, { ...(cur || { id: id('eleve', studentId, t), type: 'eleve', classId: s.classId, studentId, trimester: t, mention: '', notes: '' }), globale });
+    }
+  });
+}
+
+// ---------- Synthèse d'un élève ----------
+export function summary(classId, studentId, t) {
+  const subs = subjects(classId).map(s => ({ ...s, avis: avis(studentId, t, s.id) }));
+  const withData = subs.filter(s => s.avis);
+  const abs = withData.map(s => hours(s.avis.abs)).filter(h => h != null);
+  return {
+    subjects: subs,
+    moyenne: average(withData.map(s => s.avis.moy)),
+    // Les absences sont relevées par matière : on garde le plus grand total (les heures se recoupent souvent d'une matière à l'autre).
+    absences: abs.length ? Math.max(...abs) : null,
+    count: withData.length,
+    bilan: eleve(studentId, t),
+  };
+}
+
+// Élèves concernés par le trimestre (arrivés avant / partis après), dans l'ordre alphabétique.
+export const pupils = (classId, t) => model.studentsOf(classId, t);
+
+// ---------- Codes de l'export IA ----------
+export function exportCodes(classId, t) {
+  return db.get(S, id('export', classId, t))?.codes || null;
+}
+export function saveExportCodes(classId, t, codes) {
+  const cur = exportCodes(classId, t);
+  if (cur && JSON.stringify(cur) === JSON.stringify(codes)) return null;
+  return db.commit(w => w.put(S, { id: id('export', classId, t), type: 'export', classId, trimester: t, codes }));
+}
