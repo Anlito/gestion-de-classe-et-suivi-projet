@@ -83,7 +83,7 @@ export function saveImport(classId, t, subjectId, rows, fileName, { replaceAll =
   return db.commit(w => {
     if (replaceAll) for (const r of avisOfSubject(classId, t, subjectId)) w.del(S, r.id);
     for (const r of rows) {
-      w.put(S, { id: id('avis', r.studentId, t, subjectId), type: 'avis', classId, studentId: r.studentId, trimester: t, subjectId, groupId: entry.id,
+      w.put(S, { id: id('avis', r.studentId, t, subjectId), type: 'avis', classId, studentId: r.studentId, trimester: t, subjectId, groupId: entry.id, teacher,
         abs: r.abs || '', ret: r.ret || '', moy: r.moy || '', pos: r.pos || '', app: r.app || '' });
     }
     w.put(S, { ...(cur || { id: id('classe', classId, t, subjectId), type: 'classe', classId, trimester: t, subjectId }),
@@ -91,10 +91,29 @@ export function saveImport(classId, t, subjectId, rows, fileName, { replaceAll =
   });
 }
 // Professeur de la matière (ou du groupe de l'élève quand la matière a plusieurs groupes).
-export function teacherFor(classId, t, subjectId, groupId) {
+// a : l'avis de l'élève, ou directement l'identifiant de son groupe. Le professeur noté sur le groupe l'emporte
+// (il a pu être corrigé après l'import) ; sinon celui mémorisé sur l'avis au moment de l'import.
+export function teacherFor(classId, t, subjectId, a) {
+  const groupId = typeof a === 'string' ? a : a?.groupId;
   const info = classInfo(classId, t, subjectId), groups = importsOf(info);
-  if (groups.length > 1) return groups.find(g => g.id === groupId)?.teacher || '';
-  return info?.teacher || '';
+  if (groups.length > 1) return groups.find(g => g.id === groupId)?.teacher || (typeof a === 'object' && a?.teacher) || '';
+  return info?.teacher || (typeof a === 'object' && a?.teacher) || '';
+}
+// Groupe d'un avis quand la matière a plusieurs groupes ; null si l'avis n'est rattaché à aucun (import d'avant la 1.45.2).
+export function groupOfAvis(classId, t, subjectId, a) {
+  const groups = importsOf(classInfo(classId, t, subjectId));
+  return groups.length > 1 ? groups.find(g => g.id === a?.groupId) || null : undefined;
+}
+// Avis sans groupe reconnu alors que la matière en a plusieurs.
+export const avisSansGroupe = (classId, t, subjectId) => {
+  const groups = importsOf(classInfo(classId, t, subjectId));
+  return groups.length > 1 ? avisOfSubject(classId, t, subjectId).filter(r => !groups.some(g => g.id === r.groupId)) : [];
+};
+// Rattache à la main l'avis d'un élève à un groupe (et à son professeur).
+export function setAvisGroup(studentId, t, subjectId, groupId) {
+  const cur = avis(studentId, t, subjectId); if (!cur) return null;
+  const g = importsOf(classInfo(cur.classId, t, subjectId)).find(x => x.id === groupId);
+  return db.commit(w => w.put(S, { ...cur, groupId: g ? g.id : '', teacher: g?.teacher || cur.teacher || '' }));
 }
 export function setClassTeacher(classId, t, subjectId, teacher) {
   const cur = classInfo(classId, t, subjectId);

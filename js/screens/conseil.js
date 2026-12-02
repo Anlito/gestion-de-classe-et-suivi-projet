@@ -59,6 +59,7 @@ function subjectCard(c, s, i, n) {
           <button class="btn tint small" data-click="startImport" data-id="${s.id}" data-mode="add">+ Ajouter un groupe</button>`
         : html`<button class="btn accent small" data-click="startImport" data-id="${s.id}" data-mode="replace">${icon.download}Importer un CSV</button>`}
     </div>
+    ${groups.length > 1 ? orphansBlock(c, s, groups) : ''}
     ${groups.length > 1 ? groups.map(g => {
       const size = cs.groupSize(c.id, st.t, s.id, g.id);
       return html`<div class="cc-group">
@@ -74,6 +75,18 @@ function subjectCard(c, s, i, n) {
     <label class="lbl cc-lbl">Appréciation du professeur sur la classe
       <textarea class="field cc-classtext" rows="3" data-input="classText" data-change="classTextNow" data-id="${s.id}" placeholder="Ex. : classe agréable mais bavarde…">${info?.text || ''}</textarea></label>`}
   </article>`;
+}
+// Élèves importés avant que le Carnet ne mémorise leur groupe : à rattacher pour afficher le bon professeur.
+function orphansBlock(c, s, groups) {
+  const list = cs.avisSansGroupe(c.id, st.t, s.id).map(a => ({ a, p: db.get('students', a.studentId) })).filter(x => x.p)
+    .sort((x, y) => model.cmp(x.p.nom, y.p.nom));
+  if (!list.length) return '';
+  return html`<details class="cc-orphans" ${st.openOrphans === s.id ? raw('open') : ''}><summary><span class="chip warn">${list.length} élève${list.length > 1 ? 's' : ''} sans groupe</span> <span class="muted small">à rattacher pour afficher leur professeur</span></summary>
+    <p class="muted small">Ces avis viennent d’un import ancien qui ne retenait pas le groupe. Choisissez le groupe de chaque élève, ou faites « Tout réimporter » puis « + Ajouter un groupe ».</p>
+    ${list.map(({ a, p }) => html`<div class="row-center cc-orphan"><span class="grow">${p.nom} ${p.prenom}</span>
+      <select class="input cc-pick-group" data-change="orphanGroup" data-student="${p.id}" data-subject="${s.id}" aria-label="Groupe de ${p.prenom}"><option value="">Groupe ?</option>
+        ${groups.map(g => html`<option value="${g.id}">${[g.label, g.teacher].filter(Boolean).join(' · ')}</option>`)}</select></div>`)}
+  </details>`;
 }
 // Appréciation générale de la classe (PP), en tête de l'onglet Matières.
 function generaleCard(c) {
@@ -314,7 +327,7 @@ function studentDetail(c, s, pupils) {
     </div>
     <h3 class="cc-h3">Avis des professeurs</h3>
     <div class="cc-avis">${sum.subjects.map(x => x.avis ? html`<article class="cc-avis-card">
-        <div class="row-center wrap"><strong class="grow">${x.name}${groupLabel(c, x.id, x.avis.groupId)}</strong>
+        <div class="row-center wrap"><strong class="grow">${x.name}${groupLabel(c, x.id, x.avis)}</strong>
           ${x.avis.moy ? html`<span class="chip ${moyClass(x.avis.moy)}">${x.avis.moy}</span>` : ''}
           ${x.avis.pos ? html`<span class="chip" title="${x.avis.pos}">${posShort(x.avis.pos)}</span>` : ''}
           ${x.avis.abs ? html`<span class="muted small">abs. ${x.avis.abs}</span>` : ''}${x.avis.ret ? html`<span class="muted small">ret. ${x.avis.ret}</span>` : ''}</div>
@@ -323,10 +336,15 @@ function studentDetail(c, s, pupils) {
   </div></section>`;
 }
 // « · Groupe 2 · Mme Durand » après le nom de la matière dans la fiche élève.
-function groupLabel(c, subjectId, groupId) {
-  const groups = cs.importsOf(cs.classInfo(c.id, st.t, subjectId));
-  const g = groups.length > 1 && groups.find(x => x.id === groupId);
-  const parts = [g ? g.label : '', cs.teacherFor(c.id, st.t, subjectId, groupId)].filter(Boolean);
+// Avis d'un ancien import (sans groupe mémorisé) dans une matière à plusieurs groupes : choix du groupe à la main.
+function groupLabel(c, subjectId, a) {
+  const g = cs.groupOfAvis(c.id, st.t, subjectId, a);
+  if (g === null) {
+    const groups = cs.importsOf(cs.classInfo(c.id, st.t, subjectId));
+    return html` <select class="input cc-pick-group" data-change="avisGroup" data-subject="${subjectId}" aria-label="Groupe de l’élève">
+      <option value="">Groupe ?</option>${groups.map(x => html`<option value="${x.id}">${[x.label, x.teacher].filter(Boolean).join(' · ')}</option>`)}</select>`;
+  }
+  const parts = [g ? g.label : '', cs.teacherFor(c.id, st.t, subjectId, a)].filter(Boolean);
   return parts.length ? html` <span class="muted small">· ${parts.join(' · ')}</span>` : '';
 }
 const moyClass = m => { const n = toNumber(m); return n == null ? '' : n < 10 ? 'warn' : n >= 14 ? 'pos' : ''; };
@@ -443,6 +461,8 @@ export default {
     },
     // Import
     impTeacher(el) { st.imp.teacher = el.value; },
+    orphanGroup(el) { if (!el.value) return; cs.setAvisGroup(el.dataset.student, st.t, el.dataset.subject, el.value); st.openOrphans = el.dataset.subject; refresh(); },
+    avisGroup(el) { if (!el.value) return; cs.setAvisGroup(st.studentId, st.t, el.dataset.subject, el.value); refresh(); toast({ text: 'Groupe enregistré pour cet élève' }); },
     // Appréciation générale de la classe
     generaleText(el) {
       const box = el.closest('.cc-generale').querySelector('[data-count]'), n = el.value.length;

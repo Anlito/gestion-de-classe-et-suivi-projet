@@ -1,5 +1,12 @@
 # Carnet de classe — gestion de classe et suivi de projet
 
+## Version 1.46.1 · Conseil de classe : le professeur du groupe de chaque élève · 2 décembre 2026
+
+Demande du professeur : quand une matière a plusieurs fichiers importés, afficher dans les appréciations de l’élève le professeur de son groupe, et donc retenir de quel import vient chaque appréciation.
+- **Mémorisé à l’import** : chaque avis garde son groupe et le nom du professeur ; le professeur suit le groupe s’il est modifié ensuite.
+- **Anciens imports sans groupe** : sur la carte de la matière, une ligne « N élèves sans groupe » s’ouvre sur la liste de ces élèves, avec un choix du groupe pour chacun. Dans la fiche élève, un menu « Groupe ? » remplace le nom du groupe pour faire la même chose.
+Données : `avis.teacher` ; `avis.groupId` modifiable à la main. Fichiers : conseil.js, screens/conseil.js, css/conseil.css, nav.js, sw.js. Vérifications : navigateur sur la démonstration (Mathématiques en deux groupes) ; un avis sans groupe est signalé sur la carte, puis rattaché depuis la carte et depuis la fiche élève, qui affiche « Mathématiques · Groupe 2 · Mme Léa Petit » ; aucune erreur.
+
 ## Version 1.46.0 · Conseil de classe : professeurs et appréciation générale de la classe · 2 décembre 2026
 
 Demande du professeur : retrouver le nom et le prénom du professeur avec chaque matière, et rédiger (avec l’IA) l’appréciation générale de la classe, visible en premier parmi les appréciations.
