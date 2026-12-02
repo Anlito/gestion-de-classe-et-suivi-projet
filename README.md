@@ -1,5 +1,9 @@
 # Carnet de classe — gestion de classe et suivi de projet
 
+## Version 1.45.4 · Conseil de classe : tableau en quatre couleurs · 2 décembre 2026
+
+Demande du professeur : rendre le tableau de la classe plus lisible avec quatre couleurs. Chaque case de matière, la moyenne indicative et la ligne de la classe sont colorées : rouge (moins de 8 ou MI), jaune (8 à moins de 12 ou MF), vert clair (12 à moins de 16 ou MS), vert foncé (16 et plus ou TBM). La position sert quand la matière n’a pas de moyenne. Légende au-dessus du tableau ; couleurs adaptées au thème sombre. Fichiers : screens/conseil.js, css/conseil.css, nav.js, sw.js. Vérifications : navigateur sur la démonstration (moyennes de Français et de Mathématiques, positions de SVT de test) ; aucune erreur.
+
 ## Version 1.45.3 · Suivi PP : anciens écrans du conseil retirés · 2 décembre 2026
 
 Demande du professeur : « Avancement du conseil » et « Préparer le conseil de la classe » font doublon avec l’écran Conseil de classe. Dans le Récap classe, le panneau « Conseil · trimestre » et ses deux boutons sont remplacés par **Conseil de classe · trimestre N** : matières importées, appréciations globales rédigées, appréciations des professeurs sur la classe (et sur chaque groupe), bouton **Ouvrir le conseil de classe**. Le choix du trimestre du Récap est toujours affiché. Dans l’onglet Conseils d’un élève, les boutons Dossier / PDF, Relire les synthèses, Avancement du conseil et Préparer une appréciation laissent place à **Ouvrir le conseil de classe**, qui ouvre directement la fiche de l’élève (`#/pp/classe/<id>/conseil-de-classe/eleve/<id>`). Les avis et synthèses déjà saisis restent visibles dans cet onglet ; rien n’est effacé. Fichiers : screens/suivi-pp.js, screens/conseil.js, app.js, nav.js, sw.js. Vérifications : navigateur sur la démonstration : Récap sans les anciens boutons, nouveau panneau, lien de l’onglet Conseils vers la fiche de l’élève ; aucune erreur.

@@ -86,8 +86,17 @@
 .cc-overview tbody th, .cc-overview tfoot th { text-align: left; position: sticky; left: 0; background: var(--surface); }
 .cc-overview tbody tr { cursor: pointer; background: var(--surface); }
 .cc-overview tbody tr:hover td, .cc-overview tbody tr:hover th { background: var(--accentTint); }
-.cc-overview td.warn { color: var(--neg); font-weight: 700; }
-.cc-overview td.pos { color: var(--pos); font-weight: 700; }
+/* Quatre niveaux : rouge, jaune, vert clair, vert foncé */
+:root { --lv1: #f6c4bd; --lv1Ink: #7a1f16; --lv2: #fbe49a; --lv2Ink: #5c4300; --lv3: #c9ecd2; --lv3Ink: #1d5a35; --lv4: #2f8f57; --lv4Ink: #ffffff; }
+:root[data-theme="sombre"] { --lv1: #6b2e29; --lv1Ink: #ffd9d4; --lv2: #6a5622; --lv2Ink: #ffefc0; --lv3: #2e5a3f; --lv3Ink: #d6f5df; --lv4: #4fbf7e; --lv4Ink: #0f2a1a; }
+.cc-lv.lv1 { background: var(--lv1) !important; color: var(--lv1Ink); font-weight: 700; }
+.cc-lv.lv2 { background: var(--lv2) !important; color: var(--lv2Ink); font-weight: 700; }
+.cc-lv.lv3 { background: var(--lv3) !important; color: var(--lv3Ink); font-weight: 700; }
+.cc-lv.lv4 { background: var(--lv4) !important; color: var(--lv4Ink); font-weight: 700; }
+.cc-overview td.cc-lv { border: 2px solid var(--surface); border-radius: 8px; }
+.cc-legend { display: flex; flex-wrap: wrap; gap: 8px; }
+.cc-legend .cc-lv { padding: 4px 10px; border-radius: 8px; font-size: 14px; }
+.cc-legend .cc-lv .muted { color: inherit; opacity: .8; }
 .cc-overview tfoot td, .cc-overview tfoot th { font-weight: 800; background: var(--bg); }
 
 @media (max-width: 900px) {

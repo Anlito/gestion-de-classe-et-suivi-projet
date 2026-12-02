@@ -269,21 +269,30 @@ function tabConseil(c) {
 }
 
 // ---------- Onglet 4 : tableau ----------
+// Quatre niveaux de couleur : rouge, jaune, vert clair, vert foncé (moyenne /20 ou position de maîtrise).
+const LEVELS = [['lv1', 'Rouge', 'moins de 8 · MI'], ['lv2', 'Jaune', '8 à 12 · MF'], ['lv3', 'Vert clair', '12 à 16 · MS'], ['lv4', 'Vert foncé', '16 et plus · TBM']];
+const levelOfNum = n => (n == null ? '' : n < 8 ? 'lv1' : n < 12 ? 'lv2' : n < 16 ? 'lv3' : 'lv4');
+function levelOf(a) {
+  const n = toNumber(a.moy);
+  if (n != null) return levelOfNum(n);
+  return { MI: 'lv1', MF: 'lv2', MS: 'lv3', TBM: 'lv4' }[posShort(a.pos)] || '';
+}
 function tabTableau(c) {
   const pupils = cs.pupils(c.id, st.t), subjects = cs.subjects(c.id);
   const sums = pupils.map(p => ({ p, sum: cs.summary(c.id, p.id, st.t) }));
   const colAvg = s => { const v = pupils.map(p => cs.avis(p.id, st.t, s.id)?.moy).map(toNumber).filter(n => n != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   return html`<main class="content cc-scroll" data-scroll="cc-tableau"><div class="cc-wrap">
-    <p class="muted small">Moyennes (ou positions : MI insuffisante, MF fragile, MS satisfaisante, TBM très bonne maîtrise). Touchez un élève pour ouvrir sa fiche. La moyenne indicative n’est pas pondérée.</p>
+    <div class="cc-legend">${LEVELS.map(([cls, label, range]) => html`<span class="cc-lv ${cls}">${label}<span class="muted small"> · ${range}</span></span>`)}</div>
+    <p class="muted small">Moyennes ou positions (MI insuffisante, MF fragile, MS satisfaisante, TBM très bonne maîtrise). Touchez un élève pour ouvrir sa fiche. La moyenne indicative n’est pas pondérée.</p>
     <div class="cc-table-wrap"><table class="cc-table cc-overview">
       <thead><tr><th>Élève</th>${subjects.map(s => html`<th title="${s.name}">${s.name.length > 10 ? s.name.slice(0, 9) + '…' : s.name}</th>`)}<th>Moy.</th><th>Abs.</th><th>Mention</th><th>Appr.</th></tr></thead>
       <tbody>${sums.map(({ p, sum }) => html`<tr data-click="openStudent" data-id="${p.id}" tabindex="0">
         <th>${p.nom} ${p.prenom}</th>
-        ${sum.subjects.map(x => { const a = x.avis; const v = a ? (a.moy || posShort(a.pos) || '·') : ''; return html`<td class="${a?.moy ? moyClass(a.moy) : ''}">${v}</td>`; })}
-        <td><strong>${sum.moyenne != null ? fmtNum(sum.moyenne) : ''}</strong></td><td>${sum.absences ? fmtHours(sum.absences) : ''}</td>
+        ${sum.subjects.map(x => { const a = x.avis; const v = a ? (a.moy || posShort(a.pos) || '·') : ''; return html`<td class="cc-lv ${a ? levelOf(a) : ''}" title="${a?.pos || ''}">${v}</td>`; })}
+        <td class="cc-lv ${levelOfNum(sum.moyenne)}"><strong>${sum.moyenne != null ? fmtNum(sum.moyenne) : ''}</strong></td><td>${sum.absences ? fmtHours(sum.absences) : ''}</td>
         <td>${sum.bilan?.mention ? mentionLabel(sum.bilan.mention).replace(/ \(.*\)/, '') : ''}</td><td>${sum.bilan?.globale ? '✓' : ''}</td></tr>`)}
       </tbody>
-      <tfoot><tr><th>Classe</th>${subjects.map(s => html`<td>${fmtNum(colAvg(s))}</td>`)}<td><strong>${fmtNum(avgOf(sums.map(x => x.sum.moyenne)))}</strong></td><td></td><td></td><td>${sums.filter(x => x.sum.bilan?.globale).length}/${sums.length}</td></tr></tfoot>
+      <tfoot><tr><th>Classe</th>${subjects.map(s => { const m = colAvg(s); return html`<td class="cc-lv ${levelOfNum(m)}">${fmtNum(m)}</td>`; })}<td class="cc-lv ${levelOfNum(avgOf(sums.map(x => x.sum.moyenne)))}"><strong>${fmtNum(avgOf(sums.map(x => x.sum.moyenne)))}</strong></td><td></td><td></td><td>${sums.filter(x => x.sum.bilan?.globale).length}/${sums.length}</td></tr></tfoot>
     </table></div></div></main>`;
 }
 const avgOf = list => { const v = list.filter(n => n != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
