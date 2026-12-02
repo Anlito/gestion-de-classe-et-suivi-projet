@@ -227,6 +227,7 @@ function studentList(c, pupils) {
       <span class="cc-dot${b?.globale ? ' ok' : ''}" title="${b?.globale ? 'Appréciation globale rédigée' : 'Appréciation globale à rédiger'}"></span></button>`;
   })}</div></section>`;
 }
+const COPY_ICON = raw('<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg>');
 function studentDetail(c, s, pupils) {
   const sum = cs.summary(c.id, s.id, st.t), b = sum.bilan || {};
   const i = pupils.findIndex(p => p.id === s.id);
@@ -238,7 +239,8 @@ function studentDetail(c, s, pupils) {
       <button class="btn soft small" data-click="pick" data-id="${prev?.id || ''}" ${prev ? '' : raw('disabled')} aria-label="Élève précédent">←</button>
       <button class="btn soft small" data-click="pick" data-id="${next?.id || ''}" ${next ? '' : raw('disabled')} aria-label="Élève suivant">→</button></div>
     <div class="cc-bilan">
-      <div class="row-center wrap"><strong class="grow">Appréciation globale</strong>${counter((b.globale || '').length)}</div>
+      <div class="row-center wrap"><strong class="grow">Appréciation globale</strong>${counter((b.globale || '').length)}
+        <button class="btn soft small cc-copy" data-click="copyGlobale" title="Copier pour la coller dans Pronote">${COPY_ICON}Copier</button></div>
       <textarea class="field cc-globale" rows="4" data-input="globale" data-change="globaleNow" placeholder="Constat, axe d’amélioration, encouragement…">${b.globale || ''}</textarea>
       <div class="cc-bilan-row">
         <label class="lbl">Mention<select class="input" data-change="mention">${MENTIONS.map(([k, l]) => html`<option value="${k}" ${(b.mention || '') === k ? 'selected' : ''}>${l}</option>`)}</select></label>
@@ -447,6 +449,14 @@ export default {
       const sid = st.studentId, t = st.t, v = el.value; later('g' + sid, () => cs.setEleve(sid, t, { globale: v }));
     },
     globaleNow() { flush(); },
+    async copyGlobale(el) {
+      flush();
+      const ta = el.closest('.cc-bilan').querySelector('.cc-globale'), text = ta.value.trim();
+      if (!text) { toast({ text: 'L’appréciation globale est vide.' }); return; }
+      try { await navigator.clipboard.writeText(text); }
+      catch { ta.select(); document.execCommand('copy'); }
+      toast({ text: 'Appréciation copiée : collez-la dans Pronote' });
+    },
     notes(el) { const sid = st.studentId, t = st.t, v = el.value; later('n' + sid, () => cs.setEleve(sid, t, { notes: v })); },
     notesNow() { flush(); },
     mention(el) { flush(); cs.setEleve(st.studentId, st.t, { mention: el.value }); refresh(); },
