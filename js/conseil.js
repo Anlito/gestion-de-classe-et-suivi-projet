@@ -64,21 +64,54 @@ export function setAvis(classId, studentId, t, subjectId, patch) {
 // Enregistre un import. rows : [{ studentId, abs, ret, moy, pos, app }].
 // replaceAll : efface d'abord tous les avis de la matière pour ce trimestre ; sinon (un groupe de plus),
 // seuls les élèves présents dans le fichier sont ajoutés ou mis à jour.
+// Chaque fichier importé est un groupe (son professeur, son appréciation sur le groupe) : imports[{ id, label, fileName, at, count, text }].
 export function saveImport(classId, t, subjectId, rows, fileName, { replaceAll = true } = {}) {
+  const cur = classInfo(classId, t, subjectId), at = new Date().toISOString();
+  let groups = replaceAll ? [] : importsOf(cur).map(g => ({ ...g }));
+  let classText = cur?.text || '';
+  // Passage de un à deux groupes : l'appréciation unique sur la classe devient celle du premier groupe.
+  if (groups.length === 1 && classText && !groups[0].text) { groups[0].text = classText; classText = ''; }
+  const entry = { id: 'g-' + db.uid().slice(0, 8), label: 'Groupe ' + (groups.length + 1), fileName: fileName || '', at, count: rows.length, text: '' };
+  groups = [...groups, entry];
   return db.commit(w => {
     if (replaceAll) for (const r of avisOfSubject(classId, t, subjectId)) w.del(S, r.id);
     for (const r of rows) {
-      w.put(S, { id: id('avis', r.studentId, t, subjectId), type: 'avis', classId, studentId: r.studentId, trimester: t, subjectId,
+      w.put(S, { id: id('avis', r.studentId, t, subjectId), type: 'avis', classId, studentId: r.studentId, trimester: t, subjectId, groupId: entry.id,
         abs: r.abs || '', ret: r.ret || '', moy: r.moy || '', pos: r.pos || '', app: r.app || '' });
     }
-    const cur = classInfo(classId, t, subjectId), at = new Date().toISOString();
-    const entry = { fileName: fileName || '', at, count: rows.length };
-    w.put(S, { ...(cur || { id: id('classe', classId, t, subjectId), type: 'classe', classId, trimester: t, subjectId, text: '' }),
-      fileName: fileName || '', importedAt: at, imports: replaceAll ? [entry] : [...importsOf(cur), entry] });
+    w.put(S, { ...(cur || { id: id('classe', classId, t, subjectId), type: 'classe', classId, trimester: t, subjectId }),
+      text: classText, fileName: fileName || '', importedAt: at, imports: groups });
   });
 }
-// Fichiers importés pour la matière (les imports d'avant la 1.45.1 n'en gardaient qu'un).
-export const importsOf = info => info?.imports || (info?.importedAt ? [{ fileName: info.fileName || '', at: info.importedAt, count: info.count || 0 }] : []);
+// Groupes importés pour la matière (un import d'avant la 1.45.1 devient « Groupe 1 »).
+export const importsOf = info => (info?.imports || (info?.importedAt ? [{ fileName: info.fileName || '', at: info.importedAt, count: info.count || 0 }] : []))
+  .map((g, i) => ({ id: g.id || 'g-' + i, label: g.label || 'Groupe ' + (i + 1), text: g.text || '', ...g }));
+export const groupOf = (classId, t, subjectId, groupId) => importsOf(classInfo(classId, t, subjectId)).find(g => g.id === groupId) || null;
+export function setGroup(classId, t, subjectId, groupId, patch) {
+  const cur = classInfo(classId, t, subjectId); if (!cur) return null;
+  const groups = importsOf(cur);
+  const g = groups.find(x => x.id === groupId);
+  if (!g || Object.keys(patch).every(k => (g[k] || '') === (patch[k] || ''))) return null;
+  return db.commit(w => w.put(S, { ...cur, imports: groups.map(x => (x.id === groupId ? { ...x, ...patch } : x)) }));
+}
+// Retire un groupe : ses élèves (ceux dont l'avis vient de ce fichier) et son appréciation.
+export function removeGroup(classId, t, subjectId, groupId) {
+  const cur = classInfo(classId, t, subjectId); if (!cur) return null;
+  let groups = importsOf(cur).filter(g => g.id !== groupId), text = cur.text || '';
+  // Plus qu'un groupe : son appréciation redevient l'appréciation unique sur la classe.
+  if (groups.length === 1 && groups[0].text) { text = [text, groups[0].text].filter(Boolean).join('\n'); groups = [{ ...groups[0], text: '' }]; }
+  return db.commit(w => {
+    for (const r of avisOfSubject(classId, t, subjectId)) if (r.groupId === groupId) w.del(S, r.id);
+    w.put(S, { ...cur, text, imports: groups, ...(groups.length ? {} : { fileName: '', importedAt: null, count: 0 }) });
+  });
+}
+// Nombre d'élèves dont l'avis vient actuellement de ce groupe (un élève réimporté dans un autre groupe en sort).
+// Les groupes importés avec la 1.45.1 ne notaient pas leurs élèves : on affiche alors le nombre du fichier.
+export function groupSize(classId, t, subjectId, groupId) {
+  const own = avisOfSubject(classId, t, subjectId).filter(r => r.groupId === groupId).length;
+  if (own || !/^g-\d+$/.test(groupId)) return own;
+  return groupOf(classId, t, subjectId, groupId)?.count || 0;
+}
 export function clearImport(classId, t, subjectId) {
   return db.commit(w => {
     for (const r of avisOfSubject(classId, t, subjectId)) w.del(S, r.id);

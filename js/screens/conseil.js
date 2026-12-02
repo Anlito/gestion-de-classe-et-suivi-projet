@@ -37,6 +37,7 @@ const counter = n => html`<span class="cc-count${n > MAX_GLOBALE ? ' over' : ''}
 // ---------- Onglet 1 : matières ----------
 function subjectCard(c, s, i, n) {
   const info = cs.classInfo(c.id, st.t, s.id), count = cs.avisOfSubject(c.id, st.t, s.id).length;
+  const groups = count ? cs.importsOf(info) : [];
   const editing = st.editSubject === s.id;
   return html`<article class="cc-card">
     <div class="cc-card-head">
@@ -57,9 +58,17 @@ function subjectCard(c, s, i, n) {
           <button class="btn tint small" data-click="startImport" data-id="${s.id}" data-mode="add">+ Ajouter un groupe</button>`
         : html`<button class="btn accent small" data-click="startImport" data-id="${s.id}" data-mode="replace">${icon.download}Importer un CSV</button>`}
     </div>
-    ${count ? html`<ul class="cc-files">${cs.importsOf(info).map(f => html`<li>${f.fileName || 'Fichier'} · ${f.count} élève${f.count > 1 ? 's' : ''} · ${fmtDate(f.at)}</li>`)}</ul>` : ''}
+    ${groups.length > 1 ? groups.map(g => {
+      const size = cs.groupSize(c.id, st.t, s.id, g.id);
+      return html`<div class="cc-group">
+        <div class="row-center"><input class="input cc-group-name grow" value="${g.label}" maxlength="60" aria-label="Nom du groupe (ex. professeur)" data-input="groupLabel" data-change="groupNow" data-subject="${s.id}" data-group="${g.id}">
+          <button class="cc-icon danger" data-click="removeGroup" data-subject="${s.id}" data-group="${g.id}" aria-label="Retirer ${g.label}">${icon.trash}</button></div>
+        <span class="muted small">${g.fileName || 'Fichier'} · ${size} élève${size > 1 ? 's' : ''} · ${fmtDate(g.at)}</span>
+        <textarea class="field cc-classtext" rows="3" data-input="groupText" data-change="groupNow" data-subject="${s.id}" data-group="${g.id}" aria-label="Appréciation sur ${g.label}" placeholder="Appréciation du professeur sur ce groupe…">${g.text}</textarea>
+      </div>`;
+    }) : html`${groups.length ? html`<span class="muted small">${groups[0].fileName || 'Fichier'} · ${count} élève${count > 1 ? 's' : ''} · ${fmtDate(groups[0].at)}</span>` : ''}
     <label class="lbl cc-lbl">Appréciation du professeur sur la classe
-      <textarea class="field cc-classtext" rows="3" data-input="classText" data-change="classTextNow" data-id="${s.id}" placeholder="Ex. : classe agréable mais bavarde…">${info?.text || ''}</textarea></label>
+      <textarea class="field cc-classtext" rows="3" data-input="classText" data-change="classTextNow" data-id="${s.id}" placeholder="Ex. : classe agréable mais bavarde…">${info?.text || ''}</textarea></label>`}
   </article>`;
 }
 function tabMatieres(c) {
@@ -142,6 +151,12 @@ function importView(c) {
 }
 
 // ---------- Onglet 2 : IA ----------
+// « (groupe 2) » quand la matière a plusieurs groupes : numéro seulement, le nom du groupe peut contenir celui du professeur.
+function groupTag(c, subjectId, groupId) {
+  const groups = cs.importsOf(cs.classInfo(c.id, st.t, subjectId));
+  const i = groups.findIndex(g => g.id === groupId);
+  return groups.length > 1 && i >= 0 ? ` (groupe ${i + 1})` : '';
+}
 function exportData(c) {
   const pupils = cs.pupils(c.id, st.t), subjects = cs.subjects(c.id);
   const codes = {};
@@ -150,10 +165,14 @@ function exportData(c) {
     const sum = cs.summary(c.id, p.id, st.t);
     return {
       code, accord: ACCORD[p.genre] || '', mention: sum.bilan?.mention || '', moyenne: sum.moyenne, absences: sum.absences,
-      subjects: sum.subjects.filter(s => s.avis).map(s => ({ name: s.name, moy: s.avis.moy, pos: s.avis.pos, abs: s.avis.abs, app: anonymize(s.avis.app, p, pupils) })),
+      subjects: sum.subjects.filter(s => s.avis).map(s => ({ name: s.name + groupTag(c, s.id, s.avis.groupId), moy: s.avis.moy, pos: s.avis.pos, abs: s.avis.abs, app: anonymize(s.avis.app, p, pupils) })),
     };
   });
-  const classTexts = st.withClass ? subjects.map(s => ({ name: s.name, text: anonymize(cs.classInfo(c.id, st.t, s.id)?.text || '', null, pupils) })) : [];
+  const classTexts = !st.withClass ? [] : subjects.flatMap(s => {
+    const info = cs.classInfo(c.id, st.t, s.id), groups = cs.importsOf(info);
+    const own = { name: s.name, text: anonymize(info?.text || '', null, pupils) };
+    return groups.length > 1 ? [own, ...groups.map((g, i) => ({ name: `${s.name} (groupe ${i + 1})`, text: anonymize(g.text, null, pupils) }))] : [own];
+  });
   const text = buildExport({ level: c.level || '', trimester: st.t, pupils: rows, classTexts, ton: st.ton, withAbsences: st.withAbs });
   return { text, codes, left: remainingNames(text.replace(/\[Prénom\]|\[un autre élève\]/g, ''), pupils), count: rows.filter(r => r.subjects.length).length };
 }
@@ -228,13 +247,18 @@ function studentDetail(c, s, pupils) {
     </div>
     <h3 class="cc-h3">Avis des professeurs</h3>
     <div class="cc-avis">${sum.subjects.map(x => x.avis ? html`<article class="cc-avis-card">
-        <div class="row-center wrap"><strong class="grow">${x.name}</strong>
+        <div class="row-center wrap"><strong class="grow">${x.name}${groupLabel(c, x.id, x.avis.groupId)}</strong>
           ${x.avis.moy ? html`<span class="chip ${moyClass(x.avis.moy)}">${x.avis.moy}</span>` : ''}
           ${x.avis.pos ? html`<span class="chip" title="${x.avis.pos}">${posShort(x.avis.pos)}</span>` : ''}
           ${x.avis.abs ? html`<span class="muted small">abs. ${x.avis.abs}</span>` : ''}${x.avis.ret ? html`<span class="muted small">ret. ${x.avis.ret}</span>` : ''}</div>
         <p class="small">${x.avis.app || html`<span class="muted">Pas d’appréciation.</span>`}</p></article>`
       : html`<article class="cc-avis-card empty"><strong>${x.name}</strong><span class="muted small">Pas d’avis importé</span></article>`)}</div>
   </div></section>`;
+}
+function groupLabel(c, subjectId, groupId) {
+  const groups = cs.importsOf(cs.classInfo(c.id, st.t, subjectId));
+  const g = groups.length > 1 && groups.find(x => x.id === groupId);
+  return g ? html` <span class="muted small">· ${g.label}</span>` : '';
 }
 const moyClass = m => { const n = toNumber(m); return n == null ? '' : n < 10 ? 'warn' : n >= 14 ? 'pos' : ''; };
 function tabConseil(c) {
@@ -322,6 +346,15 @@ export default {
     },
     classText(el) { const { id } = el.dataset, v = el.value, t = st.t, c = st.classId; later('ct' + id, () => cs.setClassText(c, t, id, v)); },
     classTextNow() { flush(); },
+    groupLabel(el) { const { subject, group } = el.dataset, v = el.value, t = st.t, c = st.classId; later('gl' + group, () => cs.setGroup(c, t, subject, group, { label: v.trim() || 'Groupe' })); },
+    groupText(el) { const { subject, group } = el.dataset, v = el.value, t = st.t, c = st.classId; later('gt' + group, () => cs.setGroup(c, t, subject, group, { text: v })); },
+    groupNow() { flush(); },
+    async removeGroup(el) {
+      const { subject, group } = el.dataset, g = cs.groupOf(st.classId, st.t, subject, group); if (!g) return;
+      const n = cs.groupSize(st.classId, st.t, subject, group);
+      if (!await confirmDialog({ title: `Retirer « ${g.label} » ?`, text: `Les avis des ${n} élève${n > 1 ? 's' : ''} de ce groupe et l’appréciation sur le groupe seront effacés.`, ok: 'Retirer', danger: true })) return;
+      flush(); const undo = cs.removeGroup(st.classId, st.t, subject, group); refresh(); undoToast(g.label + ' retiré', undo);
+    },
     async clearImport(el) {
       const s = cs.subjects(st.classId).find(x => x.id === el.dataset.id);
       if (!await confirmDialog({ title: `Effacer les avis de ${s?.name} ?`, text: `Les avis importés pour le trimestre ${st.t} seront effacés. L’appréciation sur la classe est conservée.`, ok: 'Effacer', danger: true })) return;

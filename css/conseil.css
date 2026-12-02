@@ -24,6 +24,8 @@
 .cc-icon svg { width: 18px; height: 18px; }
 .cc-rename { flex: 1; height: 40px; }
 .cc-lbl { font-size: 14px; }
+.cc-group { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.cc-group-name { height: 40px; font-weight: 700; font-size: 15px; }
 .cc-files { margin: 0; padding-left: 18px; font-size: 13px; color: var(--ink2); }
 .cc-classtext { font-size: 15px; font-weight: 400; }
 .cc-add { border: 2px dashed var(--line); background: transparent; }

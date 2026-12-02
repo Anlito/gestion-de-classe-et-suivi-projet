@@ -190,7 +190,7 @@ export function buildExport({ level, trimester, pupils, classTexts = [], ton = '
   const ct = classTexts.filter(c => c.text && c.text.trim());
   if (ct.length) {
     L.push('');
-    L.push('Appréciations des professeurs sur la classe (contexte) :');
+    L.push('Appréciations des professeurs sur la classe ou sur leur groupe (contexte) :');
     for (const c of ct) L.push(`- ${c.name} : ${oneLine(c.text)}`);
   }
   for (const p of pupils) {
