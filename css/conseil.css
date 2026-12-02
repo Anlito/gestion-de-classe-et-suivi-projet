@@ -48,7 +48,15 @@
 .cc-foot { display: flex; justify-content: flex-end; gap: 10px; position: sticky; bottom: 0; padding: 10px 0; background: var(--bg); }
 
 /* IA */
-.cc-ia { display: grid; grid-template-columns: 1fr 1fr; align-items: start; max-width: 1400px; }
+.cc-ia-wrap { max-width: 1400px; }
+.cc-ia-mode { align-self: flex-start; flex-wrap: wrap; }
+.cc-ia { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 14px; }
+.cc-generale { border: 2px solid var(--accent); }
+.cc-recap-generale { background: var(--accentTint); border-radius: 12px; padding: 10px 12px; }
+.cc-generale .field { font-size: 16px; }
+.cc-teacher { height: 42px; font-size: 15px; }
+.cc-group-name { width: 130px; flex: none; }
+.cc-imp-teacher { padding-top: 0; max-width: 520px; }
 .cc-export { font-family: ui-monospace, Consolas, monospace; font-size: 13px; background: var(--bg); }
 .cc-ai-list { display: flex; flex-direction: column; gap: 10px; }
 .cc-ai-item { padding: 10px 12px; border-radius: 12px; background: var(--bg); display: flex; flex-direction: column; gap: 4px; }

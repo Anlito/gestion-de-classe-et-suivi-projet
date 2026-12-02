@@ -1,5 +1,13 @@
 # Carnet de classe — gestion de classe et suivi de projet
 
+## Version 1.46.0 · Conseil de classe : professeurs et appréciation générale de la classe · 2 décembre 2026
+
+Demande du professeur : retrouver le nom et le prénom du professeur avec chaque matière, et rédiger (avec l’IA) l’appréciation générale de la classe, visible en premier parmi les appréciations.
+- **Professeur** : champ « Professeur (nom et prénom) » à l’import d’un CSV (proposé d’après le trimestre précédent), sur la carte de la matière, et pour chaque groupe dès qu’une matière en a plusieurs (le professeur unique devient celui du groupe 1, et inversement au retrait d’un groupe). Il s’affiche dans la fiche élève (« Mathématiques · Groupe 2 · Mme X ») et dans le Récap classe. Il n’est jamais envoyé à l’IA.
+- **Appréciation générale de la classe** : carte en tête de l’onglet « Matières et avis » (compteur /500, bouton Copier). Dans « Rédaction avec l’IA », un choix « Appréciations des élèves | Appréciation générale de la classe » : le second prépare un texte anonyme (moyenne indicative et répartition des élèves en quatre niveaux, moyenne et répartition par matière, appréciations des professeurs sur la classe ou les groupes numérotés, mentions, appréciations globales des élèves avec « l’élève » à la place du prénom) et une consigne de 500 caractères maximum en trois temps ; la réponse collée est nettoyée (titre, guillemets, gras) puis enregistrée après confirmation si un texte existe.
+- **Récap classe** : la rubrique « Appréciations sur la classe » commence par l’appréciation générale, puis chaque matière avec son professeur.
+Données : `classe.teacher`, `imports[i].teacher`, enregistrement `generale|classe|trimestre` de la table `conseil`. Fichiers : conseil-rules.js, conseil.js, screens/conseil.js, screens/suivi-pp.js, css/conseil.css, tests/conseil.test.js, nav.js, sw.js. Vérifications : 12 tests du module ; navigateur sur la démonstration : professeurs à l’import et sur les cartes (un puis deux groupes), export de classe sans aucun nom, réponse de l’IA enregistrée, affichage dans l’onglet Matières, la fiche élève et le Récap ; aucune erreur.
+
 ## Version 1.45.5 · Conseil de classe : copier l’appréciation globale · 2 décembre 2026
 
 Demande du professeur : copier facilement l’appréciation globale pour la coller dans Pronote. Dans « Élève par élève », un bouton **Copier** (pictogramme) à côté du compteur copie le texte de l’appréciation globale, y compris une modification en cours, avec la confirmation « Appréciation copiée : collez-la dans Pronote ». Fichiers : screens/conseil.js, nav.js, sw.js. Vérifications : navigateur sur la démonstration : texte copié identique à l’appréciation ; aucune erreur.

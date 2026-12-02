@@ -4,8 +4,9 @@ import * as db from '../db.js';
 import * as model from '../model.js';
 import * as pp from '../pp.js';
 import * as cs from '../conseil.js';
-import { FIELDS, SUGGESTIONS, MENTIONS, MAX_GLOBALE, TON_LABELS, mentionLabel, parseCSV, guessMapping, buildRows, matchStudents,
-  anonymize, remainingNames, codeOf, buildExport, parseAIResponse, restoreName, fmtNum, fmtHours, hours, toNumber } from '../conseil-rules.js';
+import { FIELDS, SUGGESTIONS, MENTIONS, MAX_GLOBALE, MAX_CLASSE, TON_LABELS, mentionLabel, parseCSV, guessMapping, buildRows, matchStudents,
+  anonymize, remainingNames, codeOf, buildExport, parseAIResponse, restoreName, fmtNum, fmtHours, hours, toNumber,
+  buildClassExport, parseClassResponse, levelCounts, average } from '../conseil-rules.js';
 import { ACCORD } from '../bulletins.js';
 import { html, raw, toast, confirmDialog, fmtDate } from '../ui.js';
 import { backLink, saveStatus, face, icon } from '../components.js';
@@ -15,7 +16,7 @@ const TABS = [['matieres', '1 · Matières et avis'], ['ia', '2 · Rédaction av
 let st = { classId: null };
 function fresh(classId) {
   return { classId, t: model.trimester(), tab: 'matieres', studentId: '', imp: null, ton: 'il', withClass: true, withAbs: true,
-    aiText: '', ai: null, overwrite: false, newSubject: '', editSubject: null };
+    aiText: '', ai: null, overwrite: false, newSubject: '', editSubject: null, iaMode: 'eleves', aiClassText: '', aiClass: null };
 }
 
 // ---------- Enregistrement pendant la frappe (sans redessiner l'écran) ----------
@@ -61,22 +62,37 @@ function subjectCard(c, s, i, n) {
     ${groups.length > 1 ? groups.map(g => {
       const size = cs.groupSize(c.id, st.t, s.id, g.id);
       return html`<div class="cc-group">
-        <div class="row-center"><input class="input cc-group-name grow" value="${g.label}" maxlength="60" aria-label="Nom du groupe (ex. professeur)" data-input="groupLabel" data-change="groupNow" data-subject="${s.id}" data-group="${g.id}">
+        <div class="row-center"><input class="input cc-group-name" value="${g.label}" maxlength="60" aria-label="Nom du groupe" data-input="groupLabel" data-change="groupNow" data-subject="${s.id}" data-group="${g.id}">
+          <input class="input cc-teacher grow" value="${g.teacher || ''}" maxlength="80" placeholder="Professeur (nom et prénom)" aria-label="Professeur de ${g.label}" data-input="groupTeacher" data-change="groupNow" data-subject="${s.id}" data-group="${g.id}">
           <button class="cc-icon danger" data-click="removeGroup" data-subject="${s.id}" data-group="${g.id}" aria-label="Retirer ${g.label}">${icon.trash}</button></div>
         <span class="muted small">${g.fileName || 'Fichier'} · ${size} élève${size > 1 ? 's' : ''} · ${fmtDate(g.at)}</span>
         <textarea class="field cc-classtext" rows="3" data-input="groupText" data-change="groupNow" data-subject="${s.id}" data-group="${g.id}" aria-label="Appréciation sur ${g.label}" placeholder="Appréciation du professeur sur ce groupe…">${g.text}</textarea>
       </div>`;
     }) : html`${groups.length ? html`<span class="muted small">${groups[0].fileName || 'Fichier'} · ${count} élève${count > 1 ? 's' : ''} · ${fmtDate(groups[0].at)}</span>` : ''}
+    <label class="lbl cc-lbl">Professeur
+      <input class="input cc-teacher" value="${info?.teacher || ''}" maxlength="80" placeholder="Nom et prénom" data-input="classTeacher" data-change="classTextNow" data-id="${s.id}"></label>
     <label class="lbl cc-lbl">Appréciation du professeur sur la classe
       <textarea class="field cc-classtext" rows="3" data-input="classText" data-change="classTextNow" data-id="${s.id}" placeholder="Ex. : classe agréable mais bavarde…">${info?.text || ''}</textarea></label>`}
   </article>`;
 }
+// Appréciation générale de la classe (PP), en tête de l'onglet Matières.
+function generaleCard(c) {
+  const text = cs.generale(c.id, st.t);
+  return html`<article class="cc-card cc-generale">
+    <div class="row-center wrap"><strong class="grow cc-subject">Appréciation générale de la classe</strong>${counterOf(text.length, MAX_CLASSE)}
+      <button class="btn soft small" data-click="copyText" data-target=".cc-generale-text">${COPY_ICON}Copier</button></div>
+    <textarea class="field cc-generale-text" rows="4" data-input="generaleText" data-change="classTextNow" placeholder="Votre bilan de la classe pour ce trimestre…">${text}</textarea>
+    <span class="muted small">À rédiger vous-même, ou avec l’IA : onglet « 2 · Rédaction avec l’IA », puis « Appréciation générale de la classe ».</span>
+  </article>`;
+}
+const counterOf = (n, max) => html`<span class="cc-count${n > max ? ' over' : ''}" data-count data-max="${max}">${n} / ${max}</span>`;
 function tabMatieres(c) {
   const list = cs.subjects(c.id);
   const names = new Set(list.map(s => s.name.toLocaleLowerCase('fr')));
   const sugg = SUGGESTIONS.filter(x => !names.has(x.toLocaleLowerCase('fr')));
   return html`<main class="content cc-scroll" data-scroll="cc-matieres"><div class="cc-wrap">
-    <p class="muted cc-intro">Pour chaque matière, importez le fichier CSV des appréciations (export Pronote, ENT…) puis notez l’appréciation du professeur sur la classe. Les matières propres à la classe (langues, options) s’ajoutent en bas.</p>
+    ${generaleCard(c)}
+    <p class="muted cc-intro">Pour chaque matière, importez le fichier CSV des appréciations (export Pronote, ENT…), indiquez le professeur et notez son appréciation sur la classe. Les matières propres à la classe (langues, options) s’ajoutent en bas.</p>
     <div class="cc-subjects">${list.map((s, i) => subjectCard(c, s, i, list.length))}
       <article class="cc-card cc-add">
         <strong>Ajouter une matière</strong>
@@ -143,7 +159,9 @@ function importView(c) {
       <div class="cc-pad row-center wrap">
         <label class="btn accent cc-file">${icon.download}Choisir un fichier<input type="file" accept=".csv,.txt,text/csv,text/plain" data-change="file" hidden></label>
         ${imp.fileName ? html`<span><strong>${imp.fileName}</strong> <span class="muted small">· ${imp.table.rows.length} lignes, ${imp.table.header.length} colonnes</span></span>` : html`<span class="muted small">Fichier exporté depuis Pronote ou l’ENT (séparateur ; , ou tabulation).</span>`}
-      </div></section>
+      </div>
+      <div class="cc-pad cc-imp-teacher"><label class="lbl">Professeur ${add ? 'de ce groupe' : 'de la matière'} (nom et prénom)
+        <input class="input" data-input="impTeacher" value="${imp.teacher || ''}" maxlength="80" placeholder="Ex. : Mme Claire Durand"></label></div></section>
     ${body}
     <div class="cc-foot"><button class="btn soft" data-click="cancelImport">Annuler</button>
       <button class="btn accent" data-click="saveImport" ${n ? '' : raw('disabled')}>Enregistrer ${n} avis</button></div>
@@ -176,7 +194,54 @@ function exportData(c) {
   const text = buildExport({ level: c.level || '', trimester: st.t, pupils: rows, classTexts, ton: st.ton, withAbsences: st.withAbs });
   return { text, codes, left: remainingNames(text.replace(/\[Prénom\]|\[un autre élève\]/g, ''), pupils), count: rows.filter(r => r.subjects.length).length };
 }
+const IA_MODES = [['eleves', 'Appréciations des élèves'], ['classe', 'Appréciation générale de la classe']];
 function tabIA(c) {
+  return html`<main class="content cc-scroll" data-scroll="cc-ia"><div class="cc-wrap cc-ia-wrap">
+    <div class="segmented cc-ia-mode" role="group" aria-label="Ce que l’IA rédige">${IA_MODES.map(([k, l]) => html`<button class="seg${st.iaMode === k ? ' on' : ''}" data-click="iaMode" data-key="${k}" aria-pressed="${st.iaMode === k}">${l}</button>`)}</div>
+    ${st.iaMode === 'classe' ? tabIAClasse(c) : tabIAEleves(c)}
+  </div></main>`;
+}
+// Données anonymes pour l'appréciation générale : moyennes et répartition par matière, appréciations sur la classe
+// ou les groupes (numérotés, sans nom de professeur), mentions et appréciations globales des élèves.
+function classExportData(c) {
+  const pupils = cs.pupils(c.id, st.t), subjects = cs.subjects(c.id);
+  const sums = pupils.map(p => ({ p, sum: cs.summary(c.id, p.id, st.t) }));
+  const subs = subjects.map(s => {
+    const moys = pupils.map(p => cs.avis(p.id, st.t, s.id)?.moy);
+    const info = cs.classInfo(c.id, st.t, s.id), groups = cs.importsOf(info);
+    const texts = [{ label: '', text: anonymize(info?.text || '', null, pupils) }, ...(groups.length > 1 ? groups.map((g, i) => ({ label: 'groupe ' + (i + 1), text: anonymize(g.text, null, pupils) })) : [])];
+    return { name: s.name, moyenne: average(moys), levels: levelCounts(moys), texts };
+  });
+  const mentions = {};
+  for (const { sum } of sums) if (sum.bilan?.mention) mentions[sum.bilan.mention] = (mentions[sum.bilan.mention] || 0) + 1;
+  const globales = sums.filter(x => x.sum.bilan?.globale).map(({ p, sum }) => anonymize(sum.bilan.globale, p, pupils).replace(/\[Prénom\]/g, 'l’élève'));
+  const moys = sums.map(x => x.sum.moyenne).filter(n => n != null);
+  const text = buildClassExport({ level: c.level || '', trimester: st.t, count: pupils.length, moyenne: moys.length ? moys.reduce((a, b) => a + b, 0) / moys.length : null,
+    levels: levelCounts(moys.map(String)), subjects: subs, mentions, globales });
+  return { text, left: remainingNames(text.replace(/\[un autre élève\]/g, ''), pupils), globales: globales.length };
+}
+function tabIAClasse(c) {
+  const ex = classExportData(c), cur = cs.generale(c.id, st.t), read = st.aiClass;
+  return html`<div class="cc-ia">
+    <section class="panel cc-panel"><div class="panel-head row"><span class="panel-title grow">A. Copier les données de la classe</span></div>
+      <div class="cc-pad stack">
+        <p class="muted small">Texte anonyme : moyennes et répartition par matière, appréciations des professeurs sur la classe (groupes numérotés, sans nom de professeur), mentions et ${ex.globales} appréciation${ex.globales > 1 ? 's' : ''} globale${ex.globales > 1 ? 's' : ''} des élèves. Consigne : ${MAX_CLASSE} caractères maximum, constat, axe d’amélioration, encouragement ou mise en garde.</p>
+        ${ex.left.length ? html`<p class="cc-warn">Attention : ces mots ressemblent encore à un nom d’élève : <strong>${ex.left.join(', ')}</strong>. Vérifiez le texte avant de l’envoyer.</p>` : ''}
+        ${ex.globales ? '' : html`<p class="cc-warn">Aucune appréciation globale d’élève n’est encore rédigée : l’IA s’appuiera seulement sur les matières.</p>`}
+        <textarea class="field cc-export cc-export-classe" rows="14" readonly aria-label="Texte à copier pour la classe">${ex.text}</textarea>
+        <div class="row-center wrap"><button class="btn accent" data-click="copyClassExport">Copier le texte</button><button class="btn soft" data-click="downloadClassExport">${icon.download}Télécharger (.txt)</button></div>
+      </div></section>
+    <section class="panel cc-panel"><div class="panel-head row"><span class="panel-title grow">B. Coller la réponse de l’IA</span></div>
+      <div class="cc-pad stack">
+        <p class="muted small">Collez le texte proposé par l’IA, puis enregistrez-le comme appréciation générale. Vous pourrez le retoucher dans l’onglet « Matières et avis », où il apparaît en premier.</p>
+        <textarea class="field" rows="8" data-input="aiClassText" placeholder="La classe…" aria-label="Réponse de l’IA pour la classe">${st.aiClassText}</textarea>
+        <div><button class="btn accent" data-click="readClassAI">Lire la réponse</button></div>
+        ${read ? html`<div class="cc-ai-item"><div class="row-center wrap"><strong class="grow">Appréciation générale proposée</strong>${counterOf(read.length, MAX_CLASSE)}${cur ? html`<span class="chip">remplace le texte actuel</span>` : ''}</div><div class="small">${read}</div></div>
+          <button class="btn accent" data-click="applyClassAI">Enregistrer comme appréciation générale</button>` : ''}
+      </div></section>
+  </div>`;
+}
+function tabIAEleves(c) {
   const ex = exportData(c);
   const codes = cs.exportCodes(c.id, st.t) || ex.codes;
   const ai = st.ai;
@@ -194,7 +259,7 @@ function tabIA(c) {
       <label class="check-row"><input type="checkbox" data-change="overwrite" ${st.overwrite ? 'checked' : ''}> Remplacer aussi les appréciations déjà rédigées</label>
       <button class="btn accent" data-click="applyAI">Enregistrer ces appréciations</button></div>`;
   }
-  return html`<main class="content cc-scroll" data-scroll="cc-ia"><div class="cc-wrap cc-ia">
+  return html`<div class="cc-ia">
     <section class="panel cc-panel"><div class="panel-head row"><span class="panel-title grow">A. Copier les données anonymes</span></div>
       <div class="cc-pad stack">
         <p class="muted small">Les noms sont remplacés par des codes (E01, E02…) et par « [Prénom] » dans les appréciations. La correspondance reste dans le Carnet. Collez ce texte dans l’IA de votre choix.</p>
@@ -214,7 +279,7 @@ function tabIA(c) {
         <div><button class="btn accent" data-click="readAI">Lire la réponse</button></div>
         ${preview}
       </div></section>
-  </div></main>`;
+  </div>`;
 }
 
 // ---------- Onglet 3 : élève par élève ----------
@@ -257,10 +322,12 @@ function studentDetail(c, s, pupils) {
       : html`<article class="cc-avis-card empty"><strong>${x.name}</strong><span class="muted small">Pas d’avis importé</span></article>`)}</div>
   </div></section>`;
 }
+// « · Groupe 2 · Mme Durand » après le nom de la matière dans la fiche élève.
 function groupLabel(c, subjectId, groupId) {
   const groups = cs.importsOf(cs.classInfo(c.id, st.t, subjectId));
   const g = groups.length > 1 && groups.find(x => x.id === groupId);
-  return g ? html` <span class="muted small">· ${g.label}</span>` : '';
+  const parts = [g ? g.label : '', cs.teacherFor(c.id, st.t, subjectId, groupId)].filter(Boolean);
+  return parts.length ? html` <span class="muted small">· ${parts.join(' · ')}</span>` : '';
 }
 const moyClass = m => { const n = toNumber(m); return n == null ? '' : n < 10 ? 'warn' : n >= 14 ? 'pos' : ''; };
 function tabConseil(c) {
@@ -375,7 +442,47 @@ export default {
       const undo = cs.clearImport(st.classId, st.t, el.dataset.id); refresh(); undoToast('Avis effacés', undo);
     },
     // Import
-    startImport(el) { flush(); st.imp = { subjectId: el.dataset.id, mode: el.dataset.mode || 'replace', fileName: '', table: null, mapping: {}, rows: null, matches: [], skipped: [] }; refresh(); },
+    impTeacher(el) { st.imp.teacher = el.value; },
+    // Appréciation générale de la classe
+    generaleText(el) {
+      const box = el.closest('.cc-generale').querySelector('[data-count]'), n = el.value.length;
+      box.textContent = n + ' / ' + MAX_CLASSE; box.classList.toggle('over', n > MAX_CLASSE);
+      const v = el.value, t = st.t, c = st.classId; later('generale', () => cs.setGenerale(c, t, v));
+    },
+    async copyText(el) {
+      flush();
+      const ta = document.querySelector(el.dataset.target), text = (ta?.value || '').trim();
+      if (!text) { toast({ text: 'Le texte est vide.' }); return; }
+      try { await navigator.clipboard.writeText(text); } catch { ta.select(); document.execCommand('copy'); }
+      toast({ text: 'Texte copié : collez-le dans Pronote' });
+    },
+    iaMode(el) { st.iaMode = el.dataset.key; refresh(); },
+    aiClassText(el) { st.aiClassText = el.value; },
+    readClassAI() {
+      st.aiClass = parseClassResponse(st.aiClassText) || null;
+      if (!st.aiClass) toast({ text: 'Collez d’abord la réponse de l’IA.' });
+      refresh();
+    },
+    async applyClassAI() {
+      const cur = cs.generale(st.classId, st.t);
+      if (cur && cur !== st.aiClass && !await confirmDialog({ title: 'Remplacer l’appréciation générale ?', text: 'Le texte actuel de l’appréciation générale de la classe sera remplacé (Annuler reste possible juste après).', ok: 'Remplacer' })) return;
+      flush();
+      const undo = cs.setGenerale(st.classId, st.t, st.aiClass);
+      st.aiClass = null; st.aiClassText = ''; st.tab = 'matieres'; refresh();
+      undoToast('Appréciation générale enregistrée', undo);
+    },
+    async copyClassExport() {
+      const text = classExportData(db.get('classes', st.classId)).text;
+      try { await navigator.clipboard.writeText(text); toast({ text: 'Texte copié : collez-le dans l’IA' }); }
+      catch { const ta = document.querySelector('.cc-export-classe'); ta.select(); document.execCommand('copy'); toast({ text: 'Texte copié' }); }
+    },
+    downloadClassExport() {
+      const c = db.get('classes', st.classId);
+      download(`conseil-${(c.level || 'classe').replace(/\W+/g, '')}-T${st.t}-classe-anonyme.txt`, classExportData(c).text);
+    },
+    classTeacher(el) { const { id } = el.dataset, v = el.value.trim(), t = st.t, c = st.classId; later('cteach' + id, () => cs.setClassTeacher(c, t, id, v)); },
+    groupTeacher(el) { const { subject, group } = el.dataset, v = el.value.trim(), t = st.t, c = st.classId; later('gteach' + group, () => cs.setGroup(c, t, subject, group, { teacher: v })); },
+    startImport(el) { flush(); const mode = el.dataset.mode || 'replace'; st.imp = { subjectId: el.dataset.id, mode, teacher: mode === 'add' ? '' : cs.knownTeacher(st.classId, st.t, el.dataset.id), fileName: '', table: null, mapping: {}, rows: null, matches: [], skipped: [] }; refresh(); },
     cancelImport() { st.imp = null; refresh(); },
     async file(el) {
       const f = el.files && el.files[0]; if (!f) return;
@@ -401,7 +508,7 @@ export default {
       const add = imp.mode === 'add', had = cs.avisOfSubject(st.classId, st.t, imp.subjectId).length;
       if (!add && had && !await confirmDialog({ title: 'Remplacer tous les avis déjà importés ?', text: `Les ${had} avis de cette matière pour le trimestre ${st.t} (tous groupes) seront remplacés par ceux du fichier. Pour ajouter un autre groupe, utilisez plutôt « + Ajouter un groupe ».`, ok: 'Tout remplacer', danger: true })) return;
       const rows = imp.rows.map((r, i) => ({ ...r, studentId: imp.matches[i] })).filter(r => r.studentId);
-      const undo = cs.saveImport(st.classId, st.t, imp.subjectId, rows, imp.fileName, { replaceAll: !add });
+      const undo = cs.saveImport(st.classId, st.t, imp.subjectId, rows, imp.fileName, { replaceAll: !add, teacher: imp.teacher || '' });
       const total = cs.avisOfSubject(st.classId, st.t, imp.subjectId).length;
       st.imp = null; refresh(); undoToast(add ? `${rows.length} avis ajoutés · ${total} élèves au total` : `${rows.length} avis enregistrés`, undo);
     },

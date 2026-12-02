@@ -159,9 +159,12 @@ function councilPanel(c, t, pupils) {
   const imported = subjects.filter(x => cs.avisOfSubject(c.id, t, x.id).length).length;
   const written = pupils.filter(p => cs.eleve(p.id, t)?.globale).length;
   const texts = subjects.flatMap(x => { const info = cs.classInfo(c.id, t, x.id), groups = cs.importsOf(info);
-    return [info?.text ? { name: x.name, text: info.text } : null, ...(groups.length > 1 ? groups.filter(g => g.text).map(g => ({ name: x.name + ' · ' + g.label, text: g.text })) : [])].filter(Boolean); });
+    return [info?.text ? { name: [x.name, info.teacher].filter(Boolean).join(' · '), text: info.text } : null, ...(groups.length > 1 ? groups.filter(g => g.text).map(g => ({ name: [x.name, g.label, g.teacher].filter(Boolean).join(' · '), text: g.text })) : [])].filter(Boolean); });
+  const generale = cs.generale(c.id, t);
   return panel(`Conseil de classe · trimestre ${t}`, html`<div class="pp-recap-metrics"><div><strong>${imported}/${subjects.length}</strong><span>matières importées</span></div><div><strong>${written}/${pupils.length}</strong><span>appréciations globales</span></div></div>
-    <h3 class="pp-source-title">Appréciations des professeurs sur la classe</h3>${texts.length ? texts.map(x => html`<article class="pp-record"><strong>${x.name}</strong><div class="pp-record-text">${x.text}</div></article>`) : html`<p class="muted small">Aucune appréciation sur la classe pour ce trimestre.</p>`}`,
+    <h3 class="pp-source-title">Appréciations sur la classe</h3>
+    <article class="pp-record cc-recap-generale"><strong>Appréciation générale de la classe</strong>${generale ? html`<div class="pp-record-text">${generale}</div>` : html`<span class="muted small">À rédiger dans le conseil de classe.</span>`}</article>
+    ${texts.length ? texts.map(x => html`<article class="pp-record"><strong>${x.name}</strong><div class="pp-record-text">${x.text}</div></article>`) : html`<p class="muted small">Aucune appréciation de professeur sur la classe pour ce trimestre.</p>`}`,
     html`<div class="button-group"><a class="btn accent" href="#/pp/classe/${c.id}/conseil-de-classe">${icon.check}Ouvrir le conseil de classe</a></div>`);
 }
 function profile(s, c) {
