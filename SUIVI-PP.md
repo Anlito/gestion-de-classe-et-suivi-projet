@@ -102,6 +102,8 @@ Dans **Récap classe**, cliquer sur **Conseil de classe**, puis choisir le trime
 3. **Élève par élève** : relire et corriger l’appréciation globale (300 caractères), choisir la mention et noter ce qui se dit au conseil.
 4. **Tableau de la classe** : vue d’ensemble à projeter ou consulter pendant le conseil.
 
+Depuis la 1.45.3, cet écran remplace les parcours ci-dessous (Préparer une appréciation, Avancement du conseil, Relire, Dossier / PDF) : leurs boutons sont retirés, les avis et synthèses déjà saisis restent visibles dans l’onglet Conseils de l’élève.
+
 ## Préparer une appréciation · élève ou classe
 Dans **Conseils**, choisir le trimestre puis **Préparer une appréciation**. Pour la classe, partir de **Récap classe → Préparer le conseil de la classe**.
 1. Cocher les avis des professeurs à retenir, affichés à gauche.

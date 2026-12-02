@@ -55,6 +55,7 @@ const ROUTES = [
   [/^#\/pp\/imports\/([^/]+)\/csv$/, ppCSV, ['classId']],
   [/^#\/pp\/classe\/([^/]+)\/qualite$/, ppDataQuality, ['classId']],
   [/^#\/pp\/classe\/([^/]+)\/carnet$/, ppClassNotes, ['classId']],
+  [/^#\/pp\/classe\/([^/]+)\/conseil-de-classe\/eleve\/([^/]+)$/, conseil, ['classId', 'studentId']],
   [/^#\/pp\/classe\/([^/]+)\/conseil-de-classe$/, conseil, ['classId']],
   [/^#\/pp\/eleve\/([^/]+)\/preparer-rdv\/evenement\/([^/]+)$/, ppPreparation, ['studentId','eventId']],
   [/^#\/pp\/eleve\/([^/]+)\/preparer-rdv\/note\/([^/]+)$/, ppPreparation, ['studentId','preparationId']],

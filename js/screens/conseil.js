@@ -313,6 +313,9 @@ export default {
     const c = db.get('classes', params.classId);
     if (!c || !pp.active(c.id)) { go('#/pp', { replace: true }); return null; }
     if (st.classId !== c.id) st = fresh(c.id);
+    // Arrivée depuis la fiche PP d'un élève : ouvrir directement sa fiche du conseil.
+    if (params.studentId && params.studentId !== st.fromRoute) { st.fromRoute = params.studentId; st.tab = 'conseil'; st.studentId = params.studentId; st.imp = null; }
+    if (!params.studentId) st.fromRoute = null;
     const pupils = cs.pupils(c.id, st.t);
     const done = pupils.filter(p => cs.eleve(p.id, st.t)?.globale).length;
     const head = html`<header class="topbar">${backLink('#/pp/classe/' + c.id, 'Récap ' + c.name)}<div class="heading"><span class="title">Conseil de classe · ${c.name}</span><span class="sub">Trimestre ${st.t} · ${model.schoolYear()}</span></div><div class="spacer"></div>
