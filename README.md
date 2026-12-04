@@ -1,5 +1,14 @@
 # Carnet de classe — gestion de classe et suivi de projet
 
+## Version 1.48.1 · Conseil de classe : appréciations au style « chaleureux » · 4 décembre 2026
+
+Demande du professeur : les appréciations étaient devenues trop courtes ; il fallait trouver l’entre-deux. Sur quatre styles proposés (équilibré, chaleureux, factuel, en deux temps), le professeur a retenu le style **chaleureux**.
+- La consigne de l’IA ne demande plus des phrases de 15 mots au plus, mais trois ou quatre phrases simples qui s’enchaînent naturellement (pas de style télégraphique), entre 250 et 300 caractères.
+- Ton chaleureux et encourageant : valoriser ce qui va bien, présenter ce qui reste à faire comme une étape à franchir, finir sur une note positive (sauf vraie mise en garde), en variant les tournures d’un élève à l’autre.
+- Nouvel exemple dans chaque style (Il / Elle, Vous, Tu), avec ou sans la fiche des délégués. Au tutoiement : « Ensemble correct, et c’est un trimestre encourageant. Tu es en net progrès et ta bonne participation en classe fait plaisir à voir. Il te reste une étape : travailler à la maison, par exemple en relisant tes leçons chaque soir. Continue tes efforts, tu es sur la bonne voie ! »
+- Appréciation générale de la classe : même ton, sans style télégraphique.
+Fichiers : conseil-rules.js, tests/conseil.test.js, nav.js, sw.js.
+
 ## Version 1.48.0 · Conseil de classe : fiches des délégués à imprimer · 4 décembre 2026
 
 Demande du professeur : garder la fiche à cocher des délégués (document « appréciations X3 ») et pouvoir l’imprimer directement, avec le trimestre et le nom et prénom de chaque élève.

@@ -192,20 +192,22 @@ const TONS = {
 // Règles d'écriture communes : les appréciations sont lues d'abord par les élèves (et leurs familles).
 const SIMPLE = [
   '- Écris simplement : l’appréciation s’adresse avant tout à l’élève, qui doit tout comprendre du premier coup.',
-  '- Phrases courtes (une idée par phrase, 15 mots environ au plus), mots du quotidien d’un collégien.',
+  '- Ni trop court ni trop long : trois ou quatre phrases simples qui s’enchaînent naturellement (pas de style télégraphique), avec des mots du quotidien d’un collégien. Vise entre 250 et 300 caractères.',
+  '- Ton chaleureux et encourageant : valorise ce qui va bien (« fait plaisir à voir », « tu es sur la bonne voie »), présente ce qui reste à faire comme une étape à franchir, et termine sur une note positive, sauf quand le profil demande une vraie mise en garde. Varie les tournures d’un élève à l’autre pour que les appréciations ne se ressemblent pas toutes.',
   '- Pas de jargon ni de mots abstraits (« investissement », « appropriation », « potentiel », « compétences transversales », « posture »…) : dis plutôt ce que l’élève fait ou doit faire.',
   '- Sois concret : à la place de « doit se mettre au travail » ou « des efforts sont attendus », écris l’action précise (apprendre ses leçons, faire ses devoirs, écouter sans bavarder, demander de l’aide, rendre son travail à temps…).',
 ];
+// Style retenu par le professeur (« B · Chaleureux ») : constat encourageant, une étape concrète, fin positive.
 const EXEMPLES = {
-  il: '[Prénom] participe bien en classe et ses résultats sont corrects. Pour progresser, il faut relire chaque leçon le soir et poser des questions en cas de doute. Bon trimestre, à poursuivre !',
-  vous: 'Vous participez bien en classe et vos résultats sont corrects. Pour progresser, relisez chaque leçon le soir et posez des questions quand vous ne comprenez pas. Continuez ainsi !',
-  tu: 'Tu participes bien en classe et tes résultats sont corrects. Pour progresser, relis chaque leçon le soir et pose des questions quand tu ne comprends pas. Continue comme ça !',
+  il: 'Un trimestre encourageant pour [Prénom] : les progrès sont nets et sa participation en classe fait plaisir à voir. Il reste une étape : apprendre ses leçons à la maison, par exemple en les relisant chaque soir. [Prénom] est sur la bonne voie, il faut continuer ainsi !',
+  vous: 'Un trimestre encourageant : vos progrès sont nets et votre participation en classe fait plaisir à voir. Il vous reste une étape : apprendre vos leçons à la maison, par exemple en les relisant chaque soir. Vous êtes sur la bonne voie, continuez ainsi !',
+  tu: 'Un trimestre encourageant : tes progrès sont nets et ta participation en classe fait plaisir à voir. Il te reste une étape : apprendre tes leçons à la maison, par exemple en les relisant chaque soir. Tu es sur la bonne voie, continue ainsi !',
 };
-// Exemple construit avec les cases de la fiche des délégués, dans l'ordre niveau, travail, comportement, conseil.
+// Même style, construit avec les cases de la fiche des délégués, dans l'ordre niveau, travail, comportement, conseil.
 const EXEMPLES_FICHE = {
-  il: 'Ensemble correct. [Prénom] est en net progrès et montre une bonne participation. Conseil : travailler à la maison, en relisant chaque leçon le soir. Continuez les efforts !',
-  vous: 'Ensemble correct. Vous êtes en net progrès, avec une bonne participation. Travaillez à la maison : relisez chaque leçon le soir. Continuez les efforts !',
-  tu: 'Ensemble correct. Tu es en net progrès, avec une bonne participation. Travaille à la maison : relis chaque leçon le soir. Continue tes efforts !',
+  il: 'Ensemble correct, et c’est un trimestre encourageant pour [Prénom]. [Prénom] est en net progrès et sa bonne participation en classe fait plaisir à voir. Il reste une étape : travailler à la maison, par exemple en relisant les leçons chaque soir. Continuez les efforts, [Prénom] est sur la bonne voie !',
+  vous: 'Ensemble correct, et c’est un trimestre encourageant. Vous êtes en net progrès et votre bonne participation en classe fait plaisir à voir. Il vous reste une étape : travailler à la maison, par exemple en relisant vos leçons chaque soir. Continuez les efforts, vous êtes sur la bonne voie !',
+  tu: 'Ensemble correct, et c’est un trimestre encourageant. Tu es en net progrès et ta bonne participation en classe fait plaisir à voir. Il te reste une étape : travailler à la maison, par exemple en relisant tes leçons chaque soir. Continue tes efforts, tu es sur la bonne voie !',
 };
 export const TON_LABELS = [['il', 'Il / Elle'], ['vous', 'Vous'], ['tu', 'Tu']];
 
@@ -217,7 +219,7 @@ export function buildExport({ level, trimester, pupils, classTexts = [], ton = '
   L.push(`- ${max} caractères maximum, espaces compris (c’est impératif).`);
   L.push('- Construction en trois temps : 1) un constat, avec les points positifs et, si besoin, les points négatifs ; 2) un conseil concret : une action précise que l’élève peut faire dès demain ; 3) un encouragement, des félicitations ou une mise en garde selon le profil.');
   for (const r of SIMPLE) L.push(r);
-  if (!withFiche) L.push('- Exemple du niveau de langue attendu (à ne pas recopier) : « ' + (EXEMPLES[ton] || EXEMPLES.il) + ' »');
+  if (!withFiche) L.push('- Exemple du style attendu (longueur, ton et tournure ; à ne pas recopier) : « ' + (EXEMPLES[ton] || EXEMPLES.il) + ' »');
   L.push(`- Rédige ${TONS[ton] || TONS.il}.`);
   L.push('- Accords : suis l’« accord » indiqué pour l’élève (féminin ou masculin ; « non genré » : aucun accord ni pronom genré, seulement des tournures neutres). Sans indication, déduis-le des appréciations des professeurs, ou emploie des tournures neutres en cas de doute, sans écriture inclusive.');
   L.push('- Appuie-toi uniquement sur les éléments fournis (appréciations des professeurs, moyennes, positions' + (withAbsences ? ', absences' : '') + ') ; n’invente rien et ne fais pas la liste des matières (tu peux en nommer une si cela rend le conseil plus clair).');
@@ -229,10 +231,10 @@ export function buildExport({ level, trimester, pupils, classTexts = [], ton = '
     L.push('Pendant le conseil, l’appréciation est lue à voix haute et les délégués cochent, sur leur fiche, les cases qu’ils entendent. La tournure des phrases doit leur permettre de reconnaître chaque case sans hésiter. Cases de la fiche :');
     for (const c of FICHE) L.push(`- ${c.label} (${c.combien}) : ${c.terms.join(' / ')}`);
     L.push('- Écris l’appréciation avec ces expressions, mot pour mot, dans l’ordre de la fiche : 1) le niveau, 2) le travail, 3) le comportement, 4) le conseil. Seuls les accords et la conjugaison peuvent s’adapter au style (« sérieuse » au féminin, « Continue tes efforts » au tutoiement).');
-    L.push('- Mets chaque expression bien en vue, de préférence en tête de phrase ou juste après le sujet, sans la couper ni la noyer dans une longue phrase.');
+    L.push('- Chaque expression doit s’entendre clairement à la lecture : ne la coupe pas et ne la cache pas au milieu d’une phrase trop longue. Les phrases restent naturelles et chaleureuses autour d’elle.');
     L.push('- N’utilise pas d’autre formule qui ressemble à une case de la fiche (par ex. « bon niveau » ou « travail sérieux » au lieu de « Ensemble satisfaisant » ou « Régulier ») : les délégués ne sauraient pas quoi cocher.');
     L.push('- Après le conseil de la fiche, tu peux ajouter une action concrète (« Travaillez à la maison : relisez vos leçons chaque soir »).');
-    L.push('- Exemple de tournure (à ne pas recopier) : « ' + (EXEMPLES_FICHE[ton] || EXEMPLES_FICHE.il) + ' »');
+    L.push('- Exemple du style attendu (longueur, ton et tournure ; à ne pas recopier) : « ' + (EXEMPLES_FICHE[ton] || EXEMPLES_FICHE.il) + ' »');
   }
   if (withMention) {
     L.push('');
@@ -287,7 +289,7 @@ export function buildClassExport({ level, trimester, count, moyenne, levels, sub
   L.push(`Tu es professeur principal d’une classe de ${level || 'collège'}. Rédige l’appréciation générale de la classe pour le bulletin et le conseil du trimestre ${trimester}.`);
   L.push(`- ${max} caractères maximum, espaces compris (c’est impératif).`);
   L.push('- Construction en trois temps : 1) un constat sur la classe (ambiance, travail, participation, résultats), avec les points positifs et, si besoin, les points négatifs ; 2) un ou deux axes d’amélioration collectifs et concrets (ce que la classe doit faire, précisément) ; 3) un encouragement, des félicitations ou une mise en garde pour la suite.');
-  L.push('- Écris simplement : ce texte est lu aussi par les élèves. Phrases courtes, mots du quotidien, pas de jargon ni de formules vagues (« des efforts sont attendus ») : dis ce qui va bien et ce qu’il faut faire.');
+  L.push('- Écris simplement : ce texte est lu aussi par les élèves. Phrases simples qui s’enchaînent naturellement (pas de style télégraphique), ton chaleureux, mots du quotidien, pas de jargon ni de formules vagues (« des efforts sont attendus ») : dis ce qui va bien et ce qu’il faut faire.');
   L.push('- Rédige à la troisième personne (« La classe… », « Le groupe… »), sans nommer d’élève ni de professeur, et sans citer les matières une par une.');
   L.push('- Appuie-toi uniquement sur les éléments fournis ; n’invente rien.');
   L.push('');
