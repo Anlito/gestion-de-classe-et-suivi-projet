@@ -26,5 +26,10 @@ test('Conseil : mention affichée seulement si « Oui »', () => {
 });
 test('Conseil : consigne en phrases simples et concrètes, exemple selon le style', () => {
   const t = buildExport({ trimester: 1, pupils: [], ton: 'vous' }), c = buildClassExport({ trimester: 1, count: 0 });
-  eq([t.includes('Phrases courtes'), t.includes('action précise'), t.includes('« Vous participez bien'), c.includes('Phrases courtes')], [true, true, true, true]);
+  eq([t.includes('Phrases courtes'), t.includes('action précise'), buildExport({ trimester: 1, pupils: [], ton: 'vous', withFiche: false }).includes('« Vous participez bien'), c.includes('Phrases courtes')], [true, true, true, true]);
+});
+test('Conseil : appréciation tournée avec les cases de la fiche des délégués', () => {
+  const t = buildExport({ trimester: 1, pupils: [], ton: 'tu' });
+  eq([t.includes('FICHE DES DÉLÉGUÉS'), t.includes('Ensemble satisfaisant / Ensemble correct'), t.includes('Prenez confiance en vous'), t.includes('« Ensemble correct. Tu es en net progrès'), buildExport({ trimester: 1, pupils: [], withFiche: false }).includes('FICHE')], [true, true, true, true, false]);
+  eq([...parseAIResponse('E01 : Ensemble correct. Tu es sérieux.\nE01 fiche : Ensemble correct · Sérieux')], [['E01', 'Ensemble correct. Tu es sérieux.']]);
 });

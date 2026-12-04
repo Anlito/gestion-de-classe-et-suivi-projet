@@ -1,5 +1,12 @@
 # Carnet de classe — gestion de classe et suivi de projet
 
+## Version 1.47.1 · Conseil de classe : appréciations tournées pour la fiche des délégués · 4 décembre 2026
+
+Demande du professeur : les délégués prennent note pendant le conseil sur une fiche à cases (Niveau scolaire, Travail, Comportement, Conseils). Les appréciations doivent reprendre ces termes dans leur tournure, pour qu’ils cochent facilement quand on les lit.
+- **Rédaction avec l’IA** : nouvelle case « Tourner les phrases avec les expressions de la fiche des délégués » (cochée par défaut). La consigne donne les cases de la fiche et demande de les reprendre mot pour mot, dans l’ordre niveau, travail, comportement, conseil, en tête de phrase, sans autre formule qui leur ressemble. Seuls les accords et la conjugaison s’adaptent au style. Le conseil peut être suivi d’une action concrète. L’exemple de tournure suit le style choisi : « Ensemble correct. Tu es en net progrès, avec une bonne participation. Travaille à la maison : relis chaque leçon le soir. Continue tes efforts ! »
+- Rien d’autre ne change dans l’appli : les termes sont dans l’appréciation elle-même.
+Fichiers : conseil-rules.js, screens/conseil.js, tests/conseil.test.js, nav.js, sw.js.
+
 ## Version 1.47.0 · Conseil de classe : un espace Mention à part · 4 décembre 2026
 
 Demande du professeur : un espace mention séparé de l’appréciation, où choisir s’il y a une mention ou non ; l’IA en propose une quand elle lui semble importante et signale celles qui font débat.

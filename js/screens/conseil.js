@@ -15,7 +15,7 @@ import { go, refresh } from '../nav.js';
 const TABS = [['matieres', '1 · Matières et avis'], ['ia', '2 · Rédaction avec l’IA'], ['conseil', '3 · Élève par élève'], ['tableau', 'Tableau de la classe']];
 let st = { classId: null };
 function fresh(classId) {
-  return { classId, t: model.trimester(), tab: 'matieres', studentId: '', imp: null, ton: 'il', withClass: true, withAbs: true, withMention: true,
+  return { classId, t: model.trimester(), tab: 'matieres', studentId: '', imp: null, ton: 'il', withClass: true, withAbs: true, withMention: true, withFiche: true,
     aiText: '', ai: null, aiMentions: null, overwrite: false, newSubject: '', editSubject: null, iaMode: 'eleves', aiClassText: '', aiClass: null };
 }
 
@@ -204,7 +204,7 @@ function exportData(c) {
     const own = { name: s.name, text: anonymize(info?.text || '', null, pupils) };
     return groups.length > 1 ? [own, ...groups.map((g, i) => ({ name: `${s.name} (groupe ${i + 1})`, text: anonymize(g.text, null, pupils) }))] : [own];
   });
-  const text = buildExport({ level: c.level || '', trimester: st.t, pupils: rows, classTexts, ton: st.ton, withAbsences: st.withAbs, withMention: st.withMention });
+  const text = buildExport({ level: c.level || '', trimester: st.t, pupils: rows, classTexts, ton: st.ton, withAbsences: st.withAbs, withMention: st.withMention, withFiche: st.withFiche });
   return { text, codes, left: remainingNames(text.replace(/\[Prénom\]|\[un autre élève\]/g, ''), pupils), count: rows.filter(r => r.subjects.length).length };
 }
 const IA_MODES = [['eleves', 'Appréciations des élèves'], ['classe', 'Appréciation générale de la classe']];
@@ -282,6 +282,7 @@ function tabIAEleves(c) {
           <div class="segmented" role="group" aria-label="Style de rédaction">${TON_LABELS.map(([k, l]) => html`<button class="seg${st.ton === k ? ' on' : ''}" data-click="ton" data-key="${k}" aria-pressed="${st.ton === k}">${l}</button>`)}</div></div>
         <label class="check-row"><input type="checkbox" data-change="withClass" ${st.withClass ? 'checked' : ''}> Joindre les appréciations sur la classe (contexte)</label>
         <label class="check-row"><input type="checkbox" data-change="withAbs" ${st.withAbs ? 'checked' : ''}> Joindre les absences</label>
+        <label class="check-row"><input type="checkbox" data-change="withFiche" ${st.withFiche ? 'checked' : ''}> Tourner les phrases avec les expressions de la fiche des délégués (« Ensemble correct », « Régulier », « Sérieux », « Travaillez à la maison »…), dans l’ordre de la fiche, pour qu’ils cochent facilement pendant la lecture</label>
         <label class="check-row"><input type="checkbox" data-change="withMention" ${st.withMention ? 'checked' : ''}> Demander à l’IA de proposer une mention quand elle lui semble importante, et de signaler celles qui font débat (à part de l’appréciation)</label>
         ${ex.left.length ? html`<p class="cc-warn">Attention : ces mots ressemblent encore à un nom d’élève : <strong>${ex.left.join(', ')}</strong>. Vérifiez le texte avant de l’envoyer.</p>` : ''}
         ${ex.count ? '' : html`<p class="cc-warn">Aucun avis importé pour ce trimestre : commencez par l’onglet « Matières et avis ».</p>`}
@@ -617,6 +618,7 @@ export default {
     debat(el) { flush(); cs.setEleve(st.studentId, st.t, { debat: el.checked ? 'oui' : '' }); refresh(); },
     debatNote(el) { const sid = st.studentId, t = st.t, v = el.value; later('d' + sid, () => cs.setEleve(sid, t, { debatNote: v })); },
     withMention(el) { st.withMention = el.checked; refresh(); },
+    withFiche(el) { st.withFiche = el.checked; refresh(); },
     takeMentionIA() {
       flush();
       const b = cs.eleve(st.studentId, st.t) || {}, raison = b.mentionIADebat && b.mentionIADebat !== 'oui' ? b.mentionIADebat : '';

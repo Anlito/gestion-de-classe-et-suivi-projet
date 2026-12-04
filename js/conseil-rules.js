@@ -33,6 +33,14 @@ export function mentionKey(label) {
   return null;
 }
 
+// Fiche des délégués : les cases qu'ils cochent pendant le conseil (document « appréciations X3 »).
+export const FICHE = [
+  ['niveau', 'Niveau scolaire', 'une seule', ['Ensemble satisfaisant', 'Ensemble correct', 'Ensemble moyen', 'Ensemble faible', 'Ensemble très faible']],
+  ['travail', 'Travail', 'une ou deux', ['Régulier', 'En net progrès', 'De la bonne volonté', 'Irrégulier', 'Superficiel', 'Manque de travail']],
+  ['comportement', 'Comportement', 'une ou deux', ['Bonne participation', 'Sérieux', 'Fais des efforts', 'Difficultés d’attention', 'Élève agité', 'Perturbe la classe']],
+  ['conseils', 'Conseils', 'un ou deux', ['Continuez les efforts', 'Participez plus à l’oral', 'Travaillez à la maison', 'Faites des efforts !', 'Ne négligez aucune matière', 'Prenez confiance en vous']],
+].map(([key, label, combien, terms]) => ({ key, label, combien, terms }));
+
 // Champs de l'outil auxquels on associe une colonne du fichier.
 export const FIELDS = [
   { key: 'eleve', label: 'Élève (nom et prénom)', required: true, hints: ['eleve', 'nom', 'nom prenom', 'identite'] },
@@ -193,22 +201,39 @@ const EXEMPLES = {
   vous: 'Vous participez bien en classe et vos résultats sont corrects. Pour progresser, relisez chaque leçon le soir et posez des questions quand vous ne comprenez pas. Continuez ainsi !',
   tu: 'Tu participes bien en classe et tes résultats sont corrects. Pour progresser, relis chaque leçon le soir et pose des questions quand tu ne comprends pas. Continue comme ça !',
 };
+// Exemple construit avec les cases de la fiche des délégués, dans l'ordre niveau, travail, comportement, conseil.
+const EXEMPLES_FICHE = {
+  il: 'Ensemble correct. [Prénom] est en net progrès et montre une bonne participation. Conseil : travailler à la maison, en relisant chaque leçon le soir. Continuez les efforts !',
+  vous: 'Ensemble correct. Vous êtes en net progrès, avec une bonne participation. Travaillez à la maison : relisez chaque leçon le soir. Continuez les efforts !',
+  tu: 'Ensemble correct. Tu es en net progrès, avec une bonne participation. Travaille à la maison : relis chaque leçon le soir. Continue tes efforts !',
+};
 export const TON_LABELS = [['il', 'Il / Elle'], ['vous', 'Vous'], ['tu', 'Tu']];
 
 // Texte à copier dans une IA. pupils : [{ code, mention, subjects:[{ name, moy, pos, abs, app }] }] déjà anonymisés.
-export function buildExport({ level, trimester, pupils, classTexts = [], ton = 'il', withAbsences = true, withMention = true, max = MAX_GLOBALE }) {
+export function buildExport({ level, trimester, pupils, classTexts = [], ton = 'il', withAbsences = true, withMention = true, withFiche = true, max = MAX_GLOBALE }) {
   const L = [];
   L.push('CONSIGNE');
   L.push(`Tu es professeur principal d’une classe de ${level || 'collège'}. Pour chaque élève ci-dessous, identifié par un code, rédige l’appréciation globale du bulletin du trimestre ${trimester}.`);
   L.push(`- ${max} caractères maximum, espaces compris (c’est impératif).`);
   L.push('- Construction en trois temps : 1) un constat, avec les points positifs et, si besoin, les points négatifs ; 2) un conseil concret : une action précise que l’élève peut faire dès demain ; 3) un encouragement, des félicitations ou une mise en garde selon le profil.');
   for (const r of SIMPLE) L.push(r);
-  L.push('- Exemple du niveau de langue attendu (à ne pas recopier) : « ' + (EXEMPLES[ton] || EXEMPLES.il) + ' »');
+  if (!withFiche) L.push('- Exemple du niveau de langue attendu (à ne pas recopier) : « ' + (EXEMPLES[ton] || EXEMPLES.il) + ' »');
   L.push(`- Rédige ${TONS[ton] || TONS.il}.`);
   L.push('- Accords : suis l’« accord » indiqué pour l’élève (féminin ou masculin ; « non genré » : aucun accord ni pronom genré, seulement des tournures neutres). Sans indication, déduis-le des appréciations des professeurs, ou emploie des tournures neutres en cas de doute, sans écriture inclusive.');
   L.push('- Appuie-toi uniquement sur les éléments fournis (appréciations des professeurs, moyennes, positions' + (withAbsences ? ', absences' : '') + ') ; n’invente rien et ne fais pas la liste des matières (tu peux en nommer une si cela rend le conseil plus clair).');
   L.push('- Si une mention est indiquée, l’appréciation doit être cohérente avec elle.');
   L.push('- N’écris aucun nom. Si tu veux nommer l’élève, écris exactement [Prénom].');
+  if (withFiche) {
+    L.push('');
+    L.push('FICHE DES DÉLÉGUÉS');
+    L.push('Pendant le conseil, l’appréciation est lue à voix haute et les délégués cochent, sur leur fiche, les cases qu’ils entendent. La tournure des phrases doit leur permettre de reconnaître chaque case sans hésiter. Cases de la fiche :');
+    for (const c of FICHE) L.push(`- ${c.label} (${c.combien}) : ${c.terms.join(' / ')}`);
+    L.push('- Écris l’appréciation avec ces expressions, mot pour mot, dans l’ordre de la fiche : 1) le niveau, 2) le travail, 3) le comportement, 4) le conseil. Seuls les accords et la conjugaison peuvent s’adapter au style (« sérieuse » au féminin, « Continue tes efforts » au tutoiement).');
+    L.push('- Mets chaque expression bien en vue, de préférence en tête de phrase ou juste après le sujet, sans la couper ni la noyer dans une longue phrase.');
+    L.push('- N’utilise pas d’autre formule qui ressemble à une case de la fiche (par ex. « bon niveau » ou « travail sérieux » au lieu de « Ensemble satisfaisant » ou « Régulier ») : les délégués ne sauraient pas quoi cocher.');
+    L.push('- Après le conseil de la fiche, tu peux ajouter une action concrète (« Travaillez à la maison : relisez vos leçons chaque soir »).');
+    L.push('- Exemple de tournure (à ne pas recopier) : « ' + (EXEMPLES_FICHE[ton] || EXEMPLES_FICHE.il) + ' »');
+  }
   if (withMention) {
     L.push('');
     L.push('MENTION (à part, jamais dans l’appréciation)');
@@ -300,13 +325,14 @@ export function parseClassResponse(text) {
 const oneLine = s => String(s).replace(/\s*\n+\s*/g, ' ').trim();
 
 // Ligne « E01 mention : Compliments · à débattre : raison » de la réponse de l'IA.
-const MENTION_LINE = /^[\s>*#_\-•]*\**\s*(E\d{1,3})\b\s*\**\s*[-–—]?\s*\**\s*mention\b\s*\**\s*[:\-–—|.)]*\s*(.*)$/i;
+const extraLine = word => new RegExp(`^[\\s>*#_\\-•]*\\**\\s*(E\\d{1,3})\\b\\s*\\**\\s*[-–—]?\\s*\\**\\s*${word}\\b\\s*\\**\\s*[:\\-–—|.)]*\\s*(.*)$`, 'i');
+const MENTION_LINE = extraLine('mention'), FICHE_LINE = extraLine('fiche');
 // Réponse de l'IA → Map code → texte. Accepte « E01 : … », « **E01** — … », ou le code seul sur une ligne puis le texte.
 // Les lignes de mention sont lues à part (parseAIMentions).
 export function parseAIResponse(text) {
   const out = new Map(); let cur = null;
   for (const line of String(text || '').split(/\r?\n/)) {
-    if (MENTION_LINE.test(line)) { cur = null; continue; }
+    if (MENTION_LINE.test(line) || FICHE_LINE.test(line)) { cur = null; continue; }
     const m = line.match(/^[\s>*#_\-•]*\**\s*(E\d{1,3})\b\s*\**\s*[:\-–—|.)]*\s*(.*)$/i);
     if (m) { cur = 'E' + m[1].slice(1).padStart(2, '0'); out.set(cur, m[2].trim()); }
     else if (cur && line.trim()) out.set(cur, (out.get(cur) + ' ' + line.trim()).trim());
