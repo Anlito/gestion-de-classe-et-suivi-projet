@@ -1,4 +1,4 @@
-import { parseCSV, guessMapping, buildRows, matchStudents, anonymize, parseAIResponse, restoreName, average, hours, buildExport, buildClassExport, parseClassResponse, levelCounts } from '../js/conseil-rules.js';
+import { parseCSV, guessMapping, buildRows, matchStudents, anonymize, parseAIResponse, restoreName, average, hours, buildExport, buildClassExport, parseClassResponse, levelCounts, parseAIMentions, mentionKey, mentionShown, mentionDebat } from '../js/conseil-rules.js';
 export const tests = []; const test = (name, fn) => tests.push({ name, fn }); const eq = (a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`); };
 const CSV = 'Élève,H.Abs.,Ret.,N.Notes,Moy.,Pos.,App. A : Appréciations\nDURAND Léa,1h00,,3 sur 3,"14,5",,"Bon trimestre, Léa travaille bien.\nContinuez !"\nPETIT Tom,,1,3 sur 3,"9,25",,Trop de bavardages.\n,12h00,1,,"11,8",,\n';
 test('Conseil : CSV avec virgules, guillemets et retour à la ligne', () => { const t = parseCSV(CSV); eq(t.header.length, 7); eq(t.rows.length, 3); eq(t.rows[0][6], 'Bon trimestre, Léa travaille bien.\nContinuez !'); });
@@ -13,3 +13,18 @@ test('Conseil : moyenne et heures', () => { eq(average(['14,5', 'Abs', '9,5']), 
 test('Conseil : export sans nom avec consigne de 300 caractères', () => { const t = buildExport({ level: '4e', trimester: 1, pupils: [{ code: 'E01', moyenne: 12, subjects: [{ name: 'Anglais', moy: '12', app: '[Prénom] participe.' }] }] }); eq(t.includes('300 caractères maximum'), true); eq(t.includes('E01 · moyenne indicative 12'), true); });
 test('Conseil : appréciation générale, réponse de l’IA nettoyée', () => { eq(parseClassResponse('Voici l’appréciation générale :\n\n**« La classe progresse. »**'), 'La classe progresse.'); eq(parseClassResponse('Appréciation générale : Classe sérieuse.'), 'Classe sérieuse.'); });
 test('Conseil : export de classe avec répartition en quatre niveaux', () => { eq(levelCounts(['5', '9,5', '13', '17', 'Abs']), [1, 1, 1, 1]); const t = buildClassExport({ level: '4e', trimester: 2, count: 2, moyenne: 11, levels: [0, 1, 1, 0], subjects: [{ name: 'Maths', moyenne: 11, levels: [0, 1, 1, 0], texts: [{ label: 'groupe 1', text: 'Bien' }] }], globales: ['l’élève progresse.'] }); eq(t.includes('500 caractères maximum'), true); eq(t.includes('groupe 1 : Bien'), true); eq(t.includes('Appréciations globales des élèves (1)'), true); });
+test('Conseil : mentions de l’IA lues à part de l’appréciation', () => {
+  const r = 'E01 : [Prénom] progresse bien.\nE01 mention : Compliments · à débattre : moyenne juste sous 14\n**E02** : Trimestre fragile.\n**E02 mention** : Mise en garde (travail)\nE03 : Bon trimestre.\nE03 mention : aucune';
+  eq([...parseAIResponse(r)], [['E01', '[Prénom] progresse bien.'], ['E02', 'Trimestre fragile.'], ['E03', 'Bon trimestre.']]);
+  eq([...parseAIMentions(r)], [['E01', { mention: 'compliments', debat: true, raison: 'moyenne juste sous 14' }], ['E02', { mention: 'mg-travail', debat: false, raison: '' }], ['E03', { mention: '', debat: false, raison: '' }]]);
+  eq([mentionKey('Félicitations'), mentionKey('Mise en garde travail et comportement'), mentionKey('bravo')], ['felicitations', 'mg-deux', null]);
+});
+test('Conseil : mention affichée seulement si « Oui »', () => {
+  eq([mentionShown({ mention: 'compliments' }), mentionShown({ mention: 'compliments', mentionChoix: 'non' }), mentionShown({ mention: 'compliments', mentionChoix: 'oui', debat: 'oui' }) && mentionDebat({ mention: 'compliments', mentionChoix: 'oui', debat: 'oui' })], ['compliments', '', true]);
+  const t = buildExport({ trimester: 1, pupils: [{ code: 'E01', mention: 'compliments', debat: true, subjects: [] }] });
+  eq([t.includes('E01 mention : Compliments'), t.includes('mention envisagée : Compliments (fait débat)'), buildExport({ trimester: 1, pupils: [], withMention: false }).includes('MENTION')], [true, true, false]);
+});
+test('Conseil : consigne en phrases simples et concrètes, exemple selon le style', () => {
+  const t = buildExport({ trimester: 1, pupils: [], ton: 'vous' }), c = buildClassExport({ trimester: 1, count: 0 });
+  eq([t.includes('Phrases courtes'), t.includes('action précise'), t.includes('« Vous participez bien'), c.includes('Phrases courtes')], [true, true, true, true]);
+});

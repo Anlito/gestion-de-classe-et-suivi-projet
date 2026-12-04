@@ -2,7 +2,8 @@
 //   matieres|classId                         { type:'matieres', classId, list:[{ id, name }] }
 //   classe|classId|t|subjectId               { type:'classe', classId, trimester, subjectId, text, fileName, importedAt, count }
 //   avis|studentId|t|subjectId               { type:'avis', classId, studentId, trimester, subjectId, abs, ret, moy, pos, app }
-//   eleve|studentId|t                        { type:'eleve', classId, studentId, trimester, globale, mention, notes }
+//   eleve|studentId|t                        { type:'eleve', classId, studentId, trimester, globale, mention, mentionChoix:'oui'|'non'|'',
+//                                              debat:'oui'|'', debatNote, mentionIA, mentionIADebat, notes }
 //   export|classId|t                         { type:'export', classId, trimester, codes:{ E01: studentId } }
 import * as db from './db.js';
 import * as model from './model.js';
@@ -184,13 +185,23 @@ export function setEleve(studentId, t, patch) {
   if (cur && Object.keys(patch).every(k => (cur[k] || '') === (patch[k] || ''))) return null;
   return db.commit(w => w.put(S, { ...(cur || { id: id('eleve', studentId, t), type: 'eleve', classId: s.classId, studentId, trimester: t, globale: '', mention: '', notes: '' }), ...patch }));
 }
-// Plusieurs appréciations globales d'un coup (réponse de l'IA). items : [{ studentId, globale }].
-export function setGlobales(t, items) {
+// Plusieurs appréciations globales d'un coup (réponse de l'IA). items : [{ studentId, globale?, ia? }].
+// globale absente : l'appréciation n'est pas touchée. ia : { mention, debat, raison } proposée par l'IA,
+// gardée dans mentionIA ; elle devient la mention de l'élève si le professeur n'a encore rien décidé (ou si overwrite).
+export function setGlobales(t, items, { overwrite = false } = {}) {
   return db.commit(w => {
-    for (const { studentId, globale } of items) {
+    for (const { studentId, globale, ia } of items) {
       const s = db.get('students', studentId); if (!s) continue;
       const cur = eleve(studentId, t);
-      w.put(S, { ...(cur || { id: id('eleve', studentId, t), type: 'eleve', classId: s.classId, studentId, trimester: t, mention: '', notes: '' }), globale });
+      const next = { ...(cur || { id: id('eleve', studentId, t), type: 'eleve', classId: s.classId, studentId, trimester: t, globale: '', mention: '', notes: '' }) };
+      if (globale != null) next.globale = globale;
+      if (ia) {
+        next.mentionIA = ia.mention; next.mentionIADebat = ia.debat ? ia.raison || 'oui' : '';
+        const undecided = !cur?.mentionChoix && !cur?.mention;
+        if (overwrite || undecided) Object.assign(next, { mention: ia.mention, mentionChoix: ia.mention ? 'oui' : 'non', debat: ia.debat ? 'oui' : '', debatNote: ia.raison || '' });
+        else if (ia.debat && ia.mention === cur.mention && cur.debat !== 'oui') Object.assign(next, { debat: 'oui', debatNote: cur.debatNote || ia.raison || '' });
+      }
+      w.put(S, next);
     }
   });
 }

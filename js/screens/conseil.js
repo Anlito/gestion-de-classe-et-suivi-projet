@@ -4,7 +4,7 @@ import * as db from '../db.js';
 import * as model from '../model.js';
 import * as pp from '../pp.js';
 import * as cs from '../conseil.js';
-import { FIELDS, SUGGESTIONS, MENTIONS, MAX_GLOBALE, MAX_CLASSE, TON_LABELS, mentionLabel, parseCSV, guessMapping, buildRows, matchStudents,
+import { FIELDS, SUGGESTIONS, MENTIONS, MAX_GLOBALE, MAX_CLASSE, TON_LABELS, mentionLabel, mentionShown, mentionDebat, parseAIMentions, parseCSV, guessMapping, buildRows, matchStudents,
   anonymize, remainingNames, codeOf, buildExport, parseAIResponse, restoreName, fmtNum, fmtHours, hours, toNumber,
   buildClassExport, parseClassResponse, levelCounts, average } from '../conseil-rules.js';
 import { ACCORD } from '../bulletins.js';
@@ -15,8 +15,8 @@ import { go, refresh } from '../nav.js';
 const TABS = [['matieres', '1 · Matières et avis'], ['ia', '2 · Rédaction avec l’IA'], ['conseil', '3 · Élève par élève'], ['tableau', 'Tableau de la classe']];
 let st = { classId: null };
 function fresh(classId) {
-  return { classId, t: model.trimester(), tab: 'matieres', studentId: '', imp: null, ton: 'il', withClass: true, withAbs: true,
-    aiText: '', ai: null, overwrite: false, newSubject: '', editSubject: null, iaMode: 'eleves', aiClassText: '', aiClass: null };
+  return { classId, t: model.trimester(), tab: 'matieres', studentId: '', imp: null, ton: 'il', withClass: true, withAbs: true, withMention: true,
+    aiText: '', ai: null, aiMentions: null, overwrite: false, newSubject: '', editSubject: null, iaMode: 'eleves', aiClassText: '', aiClass: null };
 }
 
 // ---------- Enregistrement pendant la frappe (sans redessiner l'écran) ----------
@@ -195,7 +195,7 @@ function exportData(c) {
     const code = codeOf(i); codes[code] = p.id;
     const sum = cs.summary(c.id, p.id, st.t);
     return {
-      code, accord: ACCORD[p.genre] || '', mention: sum.bilan?.mention || '', moyenne: sum.moyenne, absences: sum.absences,
+      code, accord: ACCORD[p.genre] || '', mention: mentionShown(sum.bilan), debat: mentionDebat(sum.bilan), moyenne: sum.moyenne, absences: sum.absences,
       subjects: sum.subjects.filter(s => s.avis).map(s => ({ name: s.name + groupTag(c, s.id, s.avis.groupId), moy: s.avis.moy, pos: s.avis.pos, abs: s.avis.abs, app: anonymize(s.avis.app, p, pupils) })),
     };
   });
@@ -204,7 +204,7 @@ function exportData(c) {
     const own = { name: s.name, text: anonymize(info?.text || '', null, pupils) };
     return groups.length > 1 ? [own, ...groups.map((g, i) => ({ name: `${s.name} (groupe ${i + 1})`, text: anonymize(g.text, null, pupils) }))] : [own];
   });
-  const text = buildExport({ level: c.level || '', trimester: st.t, pupils: rows, classTexts, ton: st.ton, withAbsences: st.withAbs });
+  const text = buildExport({ level: c.level || '', trimester: st.t, pupils: rows, classTexts, ton: st.ton, withAbsences: st.withAbs, withMention: st.withMention });
   return { text, codes, left: remainingNames(text.replace(/\[Prénom\]|\[un autre élève\]/g, ''), pupils), count: rows.filter(r => r.subjects.length).length };
 }
 const IA_MODES = [['eleves', 'Appréciations des élèves'], ['classe', 'Appréciation générale de la classe']];
@@ -226,7 +226,7 @@ function classExportData(c) {
     return { name: s.name, moyenne: average(moys), levels: levelCounts(moys), texts };
   });
   const mentions = {};
-  for (const { sum } of sums) if (sum.bilan?.mention) mentions[sum.bilan.mention] = (mentions[sum.bilan.mention] || 0) + 1;
+  for (const { sum } of sums) { const k = mentionShown(sum.bilan); if (k) mentions[k] = (mentions[k] || 0) + 1; }
   const globales = sums.filter(x => x.sum.bilan?.globale).map(({ p, sum }) => anonymize(sum.bilan.globale, p, pupils).replace(/\[Prénom\]/g, 'l’élève'));
   const moys = sums.map(x => x.sum.moyenne).filter(n => n != null);
   const text = buildClassExport({ level: c.level || '', trimester: st.t, count: pupils.length, moyenne: moys.length ? moys.reduce((a, b) => a + b, 0) / moys.length : null,
@@ -266,9 +266,11 @@ function tabIAEleves(c) {
       <div class="row-center wrap"><span class="chip pos">${known.length} appréciation${known.length > 1 ? 's' : ''} lue${known.length > 1 ? 's' : ''}</span>
         ${items.length > known.length ? html`<span class="chip warn">${items.length - known.length} code${items.length - known.length > 1 ? 's' : ''} inconnu${items.length - known.length > 1 ? 's' : ''}</span>` : ''}</div>
       ${known.map(({ code, s, text }) => {
-        const t = restoreName(text, s.prenom), had = cs.eleve(s.id, st.t)?.globale;
-        return html`<div class="cc-ai-item"><div class="row-center wrap"><strong>${code} · ${model.fullName(s)}</strong>${counter(t.length)}${had ? html`<span class="chip">déjà rédigée</span>` : ''}</div><div class="small">${t}</div></div>`;
+        const t = restoreName(text, s.prenom), had = cs.eleve(s.id, st.t)?.globale, m = st.aiMentions?.get(code);
+        return html`<div class="cc-ai-item"><div class="row-center wrap"><strong>${code} · ${model.fullName(s)}</strong>${counter(t.length)}${had ? html`<span class="chip">déjà rédigée</span>` : ''}</div><div class="small">${t}</div>
+          ${m ? html`<div class="cc-ai-mention small">Mention proposée : <strong>${m.mention ? mentionLabel(m.mention) : 'aucune'}</strong>${m.debat ? html` · <span class="cc-debat-txt">à débattre${m.raison ? ' : ' + m.raison : ''}</span>` : ''}</div>` : ''}</div>`;
       })}
+      ${st.aiMentions?.size ? html`<p class="muted small">Les mentions vont dans l’espace « Mention » de chaque fiche, jamais dans l’appréciation. Elles ne remplacent pas une mention que vous avez déjà choisie (sauf si vous cochez « Remplacer »).</p>` : ''}
       <label class="check-row"><input type="checkbox" data-change="overwrite" ${st.overwrite ? 'checked' : ''}> Remplacer aussi les appréciations déjà rédigées</label>
       <button class="btn accent" data-click="applyAI">Enregistrer ces appréciations</button></div>`;
   }
@@ -280,6 +282,7 @@ function tabIAEleves(c) {
           <div class="segmented" role="group" aria-label="Style de rédaction">${TON_LABELS.map(([k, l]) => html`<button class="seg${st.ton === k ? ' on' : ''}" data-click="ton" data-key="${k}" aria-pressed="${st.ton === k}">${l}</button>`)}</div></div>
         <label class="check-row"><input type="checkbox" data-change="withClass" ${st.withClass ? 'checked' : ''}> Joindre les appréciations sur la classe (contexte)</label>
         <label class="check-row"><input type="checkbox" data-change="withAbs" ${st.withAbs ? 'checked' : ''}> Joindre les absences</label>
+        <label class="check-row"><input type="checkbox" data-change="withMention" ${st.withMention ? 'checked' : ''}> Demander à l’IA de proposer une mention quand elle lui semble importante, et de signaler celles qui font débat (à part de l’appréciation)</label>
         ${ex.left.length ? html`<p class="cc-warn">Attention : ces mots ressemblent encore à un nom d’élève : <strong>${ex.left.join(', ')}</strong>. Vérifiez le texte avant de l’envoyer.</p>` : ''}
         ${ex.count ? '' : html`<p class="cc-warn">Aucun avis importé pour ce trimestre : commencez par l’onglet « Matières et avis ».</p>`}
         <textarea class="field cc-export" rows="14" readonly aria-label="Texte à copier">${ex.text}</textarea>
@@ -301,7 +304,7 @@ function studentList(c, pupils) {
     const sum = cs.summary(c.id, p.id, st.t), b = sum.bilan;
     return html`<button class="cc-pupil${p.id === st.studentId ? ' on' : ''}" data-click="pick" data-id="${p.id}">
       ${face(p)}<span class="grow"><strong>${p.nom} ${p.prenom}</strong><span class="muted small">${sum.moyenne != null ? 'Moy. ' + fmtNum(sum.moyenne) + ' · ' : ''}${sum.count} avis</span></span>
-      ${b?.mention ? html`<span class="chip ${b.mention.startsWith('mg') ? 'warn' : 'pos'} cc-mini">${mentionLabel(b.mention).replace(/ \(.*\)/, '')}</span>` : ''}
+      ${mentionShown(b) ? html`<span class="chip ${b.mention.startsWith('mg') ? 'warn' : 'pos'} cc-mini" title="${mentionDebat(b) ? 'Mention qui fait débat' : ''}">${mentionLabel(b.mention).replace(/ \(.*\)/, '')}${mentionDebat(b) ? ' ?' : ''}</span>` : ''}
       <span class="cc-dot${b?.globale ? ' ok' : ''}" title="${b?.globale ? 'Appréciation globale rédigée' : 'Appréciation globale à rédiger'}"></span></button>`;
   })}</div></section>`;
 }
@@ -320,11 +323,9 @@ function studentDetail(c, s, pupils) {
       <div class="row-center wrap"><strong class="grow">Appréciation globale</strong>${counter((b.globale || '').length)}
         <button class="btn soft small cc-copy" data-click="copyGlobale" title="Copier pour la coller dans Pronote">${COPY_ICON}Copier</button></div>
       <textarea class="field cc-globale" rows="4" data-input="globale" data-change="globaleNow" placeholder="Constat, axe d’amélioration, encouragement…">${b.globale || ''}</textarea>
-      <div class="cc-bilan-row">
-        <label class="lbl">Mention<select class="input" data-change="mention">${MENTIONS.map(([k, l]) => html`<option value="${k}" ${(b.mention || '') === k ? 'selected' : ''}>${l}</option>`)}</select></label>
-        <label class="lbl grow">Notes du conseil<textarea class="field" rows="2" data-input="notes" data-change="notesNow" placeholder="Ce qui s’est dit au conseil, décisions…">${b.notes || ''}</textarea></label>
-      </div>
+      <label class="lbl">Notes du conseil<textarea class="field" rows="2" data-input="notes" data-change="notesNow" placeholder="Ce qui s’est dit au conseil, décisions…">${b.notes || ''}</textarea></label>
     </div>
+    ${mentionBox(b)}
     <h3 class="cc-h3">Avis des professeurs</h3>
     <div class="cc-avis">${sum.subjects.map(x => x.avis ? html`<article class="cc-avis-card">
         <div class="row-center wrap"><strong class="grow">${x.name}${groupLabel(c, x.id, x.avis)}</strong>
@@ -334,6 +335,27 @@ function studentDetail(c, s, pupils) {
         <p class="small">${x.avis.app || html`<span class="muted">Pas d’appréciation.</span>`}</p></article>`
       : html`<article class="cc-avis-card empty"><strong>${x.name}</strong><span class="muted small">Pas d’avis importé</span></article>`)}</div>
   </div></section>`;
+}
+// Espace mention, à part de l'appréciation : Oui / Non, la mention, « fait débat » et la proposition de l'IA.
+function mentionBox(b) {
+  const on = b.mentionChoix === 'oui' || (!b.mentionChoix && !!b.mention), debat = b.debat === 'oui';
+  const ia = 'mentionIA' in b ? b.mentionIA || '' : null;
+  const iaDebat = b.mentionIADebat && b.mentionIADebat !== 'oui' ? b.mentionIADebat : '';
+  const same = ia != null && (ia ? on && b.mention === ia : !on);
+  return html`<div class="cc-mention${on ? ' on' : ''}${on && debat ? ' debat' : ''}">
+    <div class="row-center wrap"><strong class="grow">Mention</strong>
+      <div class="segmented" role="group" aria-label="Faire apparaître une mention">
+        <button class="seg${!on ? ' on' : ''}" data-click="mentionChoix" data-key="non" aria-pressed="${!on}">Non</button>
+        <button class="seg${on ? ' on' : ''}" data-click="mentionChoix" data-key="oui" aria-pressed="${on}">Oui</button></div></div>
+    ${on ? html`<div class="cc-mention-row">
+        <select class="input" data-change="mention" aria-label="Mention"><option value="" ${b.mention ? '' : 'selected'} disabled>Choisir la mention…</option>
+          ${MENTIONS.slice(1).map(([k, l]) => html`<option value="${k}" ${b.mention === k ? 'selected' : ''}>${l}</option>`)}</select>
+        <label class="check-row"><input type="checkbox" data-change="debat" ${debat ? 'checked' : ''}> Fait débat au conseil</label></div>
+      ${debat ? html`<textarea class="field" rows="2" data-input="debatNote" data-change="notesNow" placeholder="Pourquoi elle fait débat (résultats à la limite, avis partagés…)" aria-label="Pourquoi la mention fait débat">${b.debatNote || ''}</textarea>` : ''}`
+      : html`<span class="muted small">Aucune mention n’apparaîtra pour cet élève.</span>`}
+    ${ia != null ? html`<div class="cc-mention-ia small"><span class="grow">Proposition de l’IA : <strong>${ia ? mentionLabel(ia) : 'aucune mention'}</strong>${b.mentionIADebat ? html` · <span class="cc-debat-txt">à débattre${iaDebat ? ' : ' + iaDebat : ''}</span>` : ''}</span>
+      ${same ? '' : html`<button class="btn soft small" data-click="takeMentionIA">Reprendre</button>`}</div>` : ''}
+  </div>`;
 }
 // « · Groupe 2 · Mme Durand » après le nom de la matière dans la fiche élève.
 // Avis d'un ancien import (sans groupe mémorisé) dans une matière à plusieurs groupes : choix du groupe à la main.
@@ -377,7 +399,7 @@ function tabTableau(c) {
         <th>${p.nom} ${p.prenom}</th>
         ${sum.subjects.map(x => { const a = x.avis; const v = a ? (a.moy || posShort(a.pos) || '·') : ''; return html`<td class="cc-lv ${a ? levelOf(a) : ''}" title="${a?.pos || ''}">${v}</td>`; })}
         <td class="cc-lv ${levelOfNum(sum.moyenne)}"><strong>${sum.moyenne != null ? fmtNum(sum.moyenne) : ''}</strong></td><td>${sum.absences ? fmtHours(sum.absences) : ''}</td>
-        <td>${sum.bilan?.mention ? mentionLabel(sum.bilan.mention).replace(/ \(.*\)/, '') : ''}</td><td>${sum.bilan?.globale ? '✓' : ''}</td></tr>`)}
+        <td>${mentionShown(sum.bilan) ? mentionLabel(sum.bilan.mention).replace(/ \(.*\)/, '') + (mentionDebat(sum.bilan) ? ' · à débattre' : '') : ''}</td><td>${sum.bilan?.globale ? '✓' : ''}</td></tr>`)}
       </tbody>
       <tfoot><tr><th>Classe</th>${subjects.map(s => { const m = colAvg(s); return html`<td class="cc-lv ${levelOfNum(m)}">${fmtNum(m)}</td>`; })}<td class="cc-lv ${levelOfNum(avgOf(sums.map(x => x.sum.moyenne)))}"><strong>${fmtNum(avgOf(sums.map(x => x.sum.moyenne)))}</strong></td><td></td><td></td><td>${sums.filter(x => x.sum.bilan?.globale).length}/${sums.length}</td></tr></tfoot>
     </table></div></div></main>`;
@@ -549,23 +571,27 @@ export default {
     },
     aiText(el) { st.aiText = el.value; },
     readAI() {
-      st.ai = parseAIResponse(st.aiText);
+      st.ai = parseAIResponse(st.aiText); st.aiMentions = parseAIMentions(st.aiText);
       if (!st.ai.size) toast({ text: 'Aucune ligne « E01 : … » trouvée dans la réponse.', ms: 5000 });
       refresh();
     },
     overwrite(el) { st.overwrite = el.checked; },
     applyAI() {
       const codes = cs.exportCodes(st.classId, st.t) || exportData(db.get('classes', st.classId)).codes;
-      const items = [];
-      for (const [code, text] of st.ai) {
+      const items = [], ments = st.aiMentions || new Map();
+      let n = 0;
+      for (const code of new Set([...st.ai.keys(), ...ments.keys()])) {
         const s = db.get('students', codes[code]); if (!s) continue;
-        if (!st.overwrite && cs.eleve(s.id, st.t)?.globale) continue;
-        items.push({ studentId: s.id, globale: restoreName(text, s.prenom) });
+        const text = st.ai.get(code), keep = !text || (!st.overwrite && cs.eleve(s.id, st.t)?.globale);
+        if (!keep) n++;
+        if (keep && !ments.has(code)) continue;
+        items.push({ studentId: s.id, globale: keep ? undefined : restoreName(text, s.prenom), ia: ments.get(code) });
       }
       if (!items.length) { toast({ text: 'Rien à enregistrer (cochez « Remplacer » pour écraser les textes existants).', ms: 5000 }); return; }
-      const undo = cs.setGlobales(st.t, items);
-      st.ai = null; st.aiText = ''; st.tab = 'conseil'; refresh();
-      undoToast(`${items.length} appréciation${items.length > 1 ? 's' : ''} enregistrée${items.length > 1 ? 's' : ''}`, undo);
+      const undo = cs.setGlobales(st.t, items, { overwrite: st.overwrite });
+      const m = items.filter(x => x.ia).length;
+      st.ai = null; st.aiMentions = null; st.aiText = ''; st.tab = 'conseil'; refresh();
+      undoToast(`${n} appréciation${n > 1 ? 's' : ''} enregistrée${n > 1 ? 's' : ''}` + (m ? ` · ${m} mention${m > 1 ? 's' : ''} proposée${m > 1 ? 's' : ''}` : ''), undo);
     },
     // Élève par élève
     pick(el) { if (!el.dataset.id) return; flush(); st.studentId = el.dataset.id; refresh(); },
@@ -586,6 +612,16 @@ export default {
     },
     notes(el) { const sid = st.studentId, t = st.t, v = el.value; later('n' + sid, () => cs.setEleve(sid, t, { notes: v })); },
     notesNow() { flush(); },
-    mention(el) { flush(); cs.setEleve(st.studentId, st.t, { mention: el.value }); refresh(); },
+    mention(el) { flush(); cs.setEleve(st.studentId, st.t, { mention: el.value, mentionChoix: 'oui' }); refresh(); },
+    mentionChoix(el) { flush(); cs.setEleve(st.studentId, st.t, { mentionChoix: el.dataset.key }); refresh(); },
+    debat(el) { flush(); cs.setEleve(st.studentId, st.t, { debat: el.checked ? 'oui' : '' }); refresh(); },
+    debatNote(el) { const sid = st.studentId, t = st.t, v = el.value; later('d' + sid, () => cs.setEleve(sid, t, { debatNote: v })); },
+    withMention(el) { st.withMention = el.checked; refresh(); },
+    takeMentionIA() {
+      flush();
+      const b = cs.eleve(st.studentId, st.t) || {}, raison = b.mentionIADebat && b.mentionIADebat !== 'oui' ? b.mentionIADebat : '';
+      cs.setEleve(st.studentId, st.t, b.mentionIA ? { mention: b.mentionIA, mentionChoix: 'oui', debat: b.mentionIADebat ? 'oui' : '', debatNote: raison || b.debatNote || '' } : { mentionChoix: 'non' });
+      refresh();
+    },
   },
 };

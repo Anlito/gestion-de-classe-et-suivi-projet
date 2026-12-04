@@ -83,9 +83,16 @@
 .cc-bilan { background: var(--accentTint); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .cc-bilan .field { background: var(--surface); font-size: 16px; }
 .cc-globale { font-size: 17px !important; line-height: 1.45; }
-.cc-bilan-row { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
-.cc-bilan-row .input { background: var(--surface); height: 46px; min-width: 230px; }
-.cc-bilan-row .lbl { font-size: 14px; }
+.cc-bilan .lbl { font-size: 14px; }
+/* Mention : espace à part, sous l'appréciation */
+.cc-mention { margin-top: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.cc-mention.debat { background: var(--warnTint); }
+.cc-mention .field { background: var(--surface); font-size: 15px; }
+.cc-mention-row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.cc-mention-row .input { background: var(--surface); height: 46px; min-width: 260px; }
+.cc-mention-ia { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding-top: 8px; border-top: 1px dashed var(--line); }
+.cc-ai-mention { padding-top: 4px; border-top: 1px dashed var(--line); }
+.cc-debat-txt { color: var(--warn); font-weight: 600; }
 .cc-count { font-size: 13px; font-weight: 700; color: var(--ink2); font-variant-numeric: tabular-nums; }
 .cc-count.over { color: var(--neg); }
 .cc-avis { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }

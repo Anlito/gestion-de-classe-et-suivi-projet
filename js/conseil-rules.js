@@ -18,6 +18,20 @@ export const MENTIONS = [
   ['mg-travail', 'Mise en garde (travail)'], ['mg-comportement', 'Mise en garde (comportement)'], ['mg-deux', 'Mise en garde (travail et comportement)'],
 ];
 export const mentionLabel = k => (MENTIONS.find(m => m[0] === k) || ['', ''])[1];
+// Mention retenue pour l'élève : seulement si le professeur a choisi « Oui » (ou, pour les fiches d'avant la 1.47.0,
+// si une mention était choisie sans réponse Oui / Non).
+export const mentionShown = b => (b && (b.mentionChoix === 'oui' || (!b.mentionChoix && b.mention)) ? b.mention || '' : '');
+export const mentionDebat = b => !!(mentionShown(b) && b.debat === 'oui');
+// « Compliments », « mise en garde travail »… → clé de MENTIONS ; '' pour « aucune » ; null si non reconnu.
+export function mentionKey(label) {
+  const n = norm(label);
+  if (!n || /^(aucune?|pas de|sans|non|neant)\b/.test(n)) return '';
+  if (/mise en garde|avertissement|\bmg\b/.test(n)) return n.includes('travail') && n.includes('comportement') ? 'mg-deux' : n.includes('comportement') || n.includes('conduite') ? 'mg-comportement' : 'mg-travail';
+  if (n.includes('felicitation')) return 'felicitations';
+  if (n.includes('compliment')) return 'compliments';
+  if (n.includes('encouragement')) return 'encouragements';
+  return null;
+}
 
 // Champs de l'outil auxquels on associe une colonne du fichier.
 export const FIELDS = [
@@ -167,23 +181,45 @@ const TONS = {
   vous: 'en s’adressant à l’élève au vouvoiement (« Vous… »)',
   tu: 'en s’adressant à l’élève au tutoiement (« Tu… »)',
 };
+// Règles d'écriture communes : les appréciations sont lues d'abord par les élèves (et leurs familles).
+const SIMPLE = [
+  '- Écris simplement : l’appréciation s’adresse avant tout à l’élève, qui doit tout comprendre du premier coup.',
+  '- Phrases courtes (une idée par phrase, 15 mots environ au plus), mots du quotidien d’un collégien.',
+  '- Pas de jargon ni de mots abstraits (« investissement », « appropriation », « potentiel », « compétences transversales », « posture »…) : dis plutôt ce que l’élève fait ou doit faire.',
+  '- Sois concret : à la place de « doit se mettre au travail » ou « des efforts sont attendus », écris l’action précise (apprendre ses leçons, faire ses devoirs, écouter sans bavarder, demander de l’aide, rendre son travail à temps…).',
+];
+const EXEMPLES = {
+  il: '[Prénom] participe bien en classe et ses résultats sont corrects. Pour progresser, il faut relire chaque leçon le soir et poser des questions en cas de doute. Bon trimestre, à poursuivre !',
+  vous: 'Vous participez bien en classe et vos résultats sont corrects. Pour progresser, relisez chaque leçon le soir et posez des questions quand vous ne comprenez pas. Continuez ainsi !',
+  tu: 'Tu participes bien en classe et tes résultats sont corrects. Pour progresser, relis chaque leçon le soir et pose des questions quand tu ne comprends pas. Continue comme ça !',
+};
 export const TON_LABELS = [['il', 'Il / Elle'], ['vous', 'Vous'], ['tu', 'Tu']];
 
 // Texte à copier dans une IA. pupils : [{ code, mention, subjects:[{ name, moy, pos, abs, app }] }] déjà anonymisés.
-export function buildExport({ level, trimester, pupils, classTexts = [], ton = 'il', withAbsences = true, max = MAX_GLOBALE }) {
+export function buildExport({ level, trimester, pupils, classTexts = [], ton = 'il', withAbsences = true, withMention = true, max = MAX_GLOBALE }) {
   const L = [];
   L.push('CONSIGNE');
   L.push(`Tu es professeur principal d’une classe de ${level || 'collège'}. Pour chaque élève ci-dessous, identifié par un code, rédige l’appréciation globale du bulletin du trimestre ${trimester}.`);
   L.push(`- ${max} caractères maximum, espaces compris (c’est impératif).`);
-  L.push('- Construction en trois temps : 1) un constat, avec les points positifs et, si besoin, les points négatifs ; 2) un axe d’amélioration concret ; 3) un encouragement, des félicitations ou une mise en garde selon le profil.');
+  L.push('- Construction en trois temps : 1) un constat, avec les points positifs et, si besoin, les points négatifs ; 2) un conseil concret : une action précise que l’élève peut faire dès demain ; 3) un encouragement, des félicitations ou une mise en garde selon le profil.');
+  for (const r of SIMPLE) L.push(r);
+  L.push('- Exemple du niveau de langue attendu (à ne pas recopier) : « ' + (EXEMPLES[ton] || EXEMPLES.il) + ' »');
   L.push(`- Rédige ${TONS[ton] || TONS.il}.`);
   L.push('- Accords : suis l’« accord » indiqué pour l’élève (féminin ou masculin ; « non genré » : aucun accord ni pronom genré, seulement des tournures neutres). Sans indication, déduis-le des appréciations des professeurs, ou emploie des tournures neutres en cas de doute, sans écriture inclusive.');
-  L.push('- Appuie-toi uniquement sur les éléments fournis (appréciations des professeurs, moyennes, positions' + (withAbsences ? ', absences' : '') + ') ; n’invente rien et ne cite pas les matières une par une.');
+  L.push('- Appuie-toi uniquement sur les éléments fournis (appréciations des professeurs, moyennes, positions' + (withAbsences ? ', absences' : '') + ') ; n’invente rien et ne fais pas la liste des matières (tu peux en nommer une si cela rend le conseil plus clair).');
   L.push('- Si une mention est indiquée, l’appréciation doit être cohérente avec elle.');
   L.push('- N’écris aucun nom. Si tu veux nommer l’élève, écris exactement [Prénom].');
+  if (withMention) {
+    L.push('');
+    L.push('MENTION (à part, jamais dans l’appréciation)');
+    L.push('- Propose une mention seulement quand elle te semble vraiment importante pour l’élève : ' + MENTIONS.slice(1).map(m => m[1]).join(', ') + '. Sinon, n’écris pas de ligne de mention.');
+    L.push('- Si la mention peut faire débat au conseil (profil contrasté, résultats à la limite, avis des professeurs divergents), ajoute « à débattre : » suivi de la raison en quelques mots. Fais de même pour une « mention envisagée » des données qui te paraît discutable.');
+    L.push('- N’écris jamais la mention dans le texte de l’appréciation (ni « félicitations du conseil », ni « mise en garde »…).');
+  }
   L.push('');
   L.push('FORMAT DE RÉPONSE');
   L.push('Une seule ligne par élève, sous la forme « E01 : appréciation », sans titre ni commentaire.');
+  if (withMention) L.push('Si tu proposes une mention, ajoute juste en dessous une ligne « E01 mention : Compliments », ou « E01 mention : Compliments · à débattre : raison ».');
   L.push('');
   L.push('DONNÉES');
   L.push(`Classe de ${level || 'collège'} · trimestre ${trimester} · ${pupils.length} élève${pupils.length > 1 ? 's' : ''}`);
@@ -199,7 +235,7 @@ export function buildExport({ level, trimester, pupils, classTexts = [], ton = '
     if (p.accord) head.push('accord ' + p.accord);
     if (p.moyenne != null) head.push('moyenne indicative ' + fmtNum(p.moyenne));
     if (withAbsences && p.absences) head.push('absences ' + fmtHours(p.absences));
-    if (p.mention) head.push('mention envisagée : ' + mentionLabel(p.mention));
+    if (p.mention) head.push('mention envisagée : ' + mentionLabel(p.mention) + (p.debat ? ' (fait débat)' : ''));
     L.push(head.join(' · '));
     const subs = p.subjects.filter(s => s.app || s.moy || s.pos);
     if (!subs.length) L.push('- Aucune appréciation disponible.');
@@ -225,7 +261,8 @@ export function buildClassExport({ level, trimester, count, moyenne, levels, sub
   L.push('CONSIGNE');
   L.push(`Tu es professeur principal d’une classe de ${level || 'collège'}. Rédige l’appréciation générale de la classe pour le bulletin et le conseil du trimestre ${trimester}.`);
   L.push(`- ${max} caractères maximum, espaces compris (c’est impératif).`);
-  L.push('- Construction en trois temps : 1) un constat sur la classe (ambiance, travail, participation, résultats), avec les points positifs et, si besoin, les points négatifs ; 2) un ou deux axes d’amélioration collectifs et concrets ; 3) un encouragement, des félicitations ou une mise en garde pour la suite.');
+  L.push('- Construction en trois temps : 1) un constat sur la classe (ambiance, travail, participation, résultats), avec les points positifs et, si besoin, les points négatifs ; 2) un ou deux axes d’amélioration collectifs et concrets (ce que la classe doit faire, précisément) ; 3) un encouragement, des félicitations ou une mise en garde pour la suite.');
+  L.push('- Écris simplement : ce texte est lu aussi par les élèves. Phrases courtes, mots du quotidien, pas de jargon ni de formules vagues (« des efforts sont attendus ») : dis ce qui va bien et ce qu’il faut faire.');
   L.push('- Rédige à la troisième personne (« La classe… », « Le groupe… »), sans nommer d’élève ni de professeur, et sans citer les matières une par une.');
   L.push('- Appuie-toi uniquement sur les éléments fournis ; n’invente rien.');
   L.push('');
@@ -262,16 +299,33 @@ export function parseClassResponse(text) {
 }
 const oneLine = s => String(s).replace(/\s*\n+\s*/g, ' ').trim();
 
+// Ligne « E01 mention : Compliments · à débattre : raison » de la réponse de l'IA.
+const MENTION_LINE = /^[\s>*#_\-•]*\**\s*(E\d{1,3})\b\s*\**\s*[-–—]?\s*\**\s*mention\b\s*\**\s*[:\-–—|.)]*\s*(.*)$/i;
 // Réponse de l'IA → Map code → texte. Accepte « E01 : … », « **E01** — … », ou le code seul sur une ligne puis le texte.
+// Les lignes de mention sont lues à part (parseAIMentions).
 export function parseAIResponse(text) {
   const out = new Map(); let cur = null;
   for (const line of String(text || '').split(/\r?\n/)) {
+    if (MENTION_LINE.test(line)) { cur = null; continue; }
     const m = line.match(/^[\s>*#_\-•]*\**\s*(E\d{1,3})\b\s*\**\s*[:\-–—|.)]*\s*(.*)$/i);
     if (m) { cur = 'E' + m[1].slice(1).padStart(2, '0'); out.set(cur, m[2].trim()); }
     else if (cur && line.trim()) out.set(cur, (out.get(cur) + ' ' + line.trim()).trim());
   }
   for (const [k, v] of out) out.set(k, v.replace(/^[«"“]\s*|\s*[»"”]$/g, '').replace(/\*\*/g, '').trim());
   for (const [k, v] of out) if (!v) out.delete(k);
+  return out;
+}
+// Mentions proposées par l'IA → Map code → { mention, debat, raison }. Une mention non reconnue est ignorée.
+export function parseAIMentions(text) {
+  const out = new Map();
+  for (const line of String(text || '').split(/\r?\n/)) {
+    const m = line.match(MENTION_LINE); if (!m) continue;
+    const body = m[2].replace(/\*\*/g, '').trim();
+    const d = body.match(/^(.*?)\s*[·\-–—;,(]?\s*\(?\s*[àa] d[ée]battre\b\s*[:\-–—]?\s*(.*?)\)?\s*$/i);
+    const mention = mentionKey(d ? d[1] : body);
+    if (mention == null) continue;
+    out.set('E' + m[1].slice(1).padStart(2, '0'), { mention, debat: !!d && !!mention, raison: d && mention ? d[2].replace(/^[«"“]\s*|\s*[»"”]\.?$/g, '').trim() : '' });
+  }
   return out;
 }
 // Remet le prénom de l'élève à la place de [Prénom].
