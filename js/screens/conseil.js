@@ -440,7 +440,8 @@ export default {
     const head = html`<header class="topbar">${backLink('#/pp/classe/' + c.id, 'Récap ' + c.name)}<div class="heading"><span class="title">Conseil de classe · ${c.name}</span><span class="sub">Trimestre ${st.t} · ${model.schoolYear()}</span></div><div class="spacer"></div>
       <select class="input cc-trim" data-change="trimester" aria-label="Trimestre">${[1, 2, 3].map(t => html`<option value="${t}" ${st.t === t ? 'selected' : ''}>Trimestre ${t}</option>`)}</select>${saveStatus()}</header>`;
     const bar = st.imp ? '' : html`<div class="pp-toolbar cc-tabs"><div class="segmented" role="tablist">${TABS.map(([k, l]) => html`<button class="seg${st.tab === k ? ' on' : ''}" role="tab" aria-selected="${st.tab === k}" data-click="tab" data-key="${k}">${l}</button>`)}</div>
-      <span class="muted small cc-progress">${done} / ${pupils.length} appréciations globales</span></div>`;
+      <span class="muted small cc-progress">${done} / ${pupils.length} appréciations globales</span>
+      <a class="btn soft small" href="#/pp/classe/${c.id}/conseil-de-classe/fiches-delegues/${st.t}" title="Fiches à cocher pour les délégués, avec le nom de chaque élève et le trimestre">Fiches des délégués</a></div>`;
     const body = st.imp ? importView(c) : st.tab === 'ia' ? tabIA(c) : st.tab === 'conseil' ? tabConseil(c) : st.tab === 'tableau' ? tabTableau(c) : tabMatieres(c);
     return html`<div class="screen pp-screen cc-screen">${head}${bar}${body}</div>`;
   },

@@ -1,10 +1,10 @@
 // sw.js — Fonctionnement hors-ligne : garde une copie des fichiers de l'app sur l'appareil.
 // À chaque nouvelle version de l'app, augmenter VERSION pour que la tablette récupère les nouveaux fichiers.
-const VERSION = 'carnet-v1.47.1';
+const VERSION = 'carnet-v1.48.0';
 const FONTS = 'carnet-fonts';
 const DEV = ['localhost', '127.0.0.1'].includes(location.hostname);
 const FILES = [
-  'js/conseil-rules.js','js/conseil.js','js/screens/conseil.js','css/conseil.css',
+  'js/conseil-rules.js','js/conseil.js','js/screens/conseil.js','js/screens/fiches-delegues.js','css/conseil.css',
   'js/pp-note-lifecycle.js',
   'js/pp-csv-adapter.js','js/screens/pp-csv.js',
   'js/pp-comparison-rules.js','js/screens/pp-data-quality.js',

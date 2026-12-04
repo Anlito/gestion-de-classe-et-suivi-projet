@@ -40,6 +40,7 @@ import ppCouncilReview from './screens/pp-council-review.js';
 import ppCouncilExport from './screens/pp-council-export.js';
 import importsPP from './screens/imports-pp.js';
 import conseil from './screens/conseil.js';
+import fichesDelegues from './screens/fiches-delegues.js';
 import { initLock } from './lock.js';
 import { initNotifs } from './pp-notifs.js';
 import { initAlertes, render as renderAlertes } from './alertes.js';
@@ -57,6 +58,7 @@ const ROUTES = [
   [/^#\/pp\/classe\/([^/]+)\/carnet$/, ppClassNotes, ['classId']],
   [/^#\/pp\/classe\/([^/]+)\/conseil-de-classe\/eleve\/([^/]+)$/, conseil, ['classId', 'studentId']],
   [/^#\/pp\/classe\/([^/]+)\/conseil-de-classe$/, conseil, ['classId']],
+  [/^#\/pp\/classe\/([^/]+)\/conseil-de-classe\/fiches-delegues\/([123])$/, fichesDelegues, ['classId', 'trimester']],
   [/^#\/pp\/eleve\/([^/]+)\/preparer-rdv\/evenement\/([^/]+)$/, ppPreparation, ['studentId','eventId']],
   [/^#\/pp\/eleve\/([^/]+)\/preparer-rdv\/note\/([^/]+)$/, ppPreparation, ['studentId','preparationId']],
   [/^#\/pp\/eleve\/([^/]+)\/preparer-rdv$/, ppPreparation, ['studentId']],

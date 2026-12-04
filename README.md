@@ -1,5 +1,13 @@
 # Carnet de classe — gestion de classe et suivi de projet
 
+## Version 1.48.0 · Conseil de classe : fiches des délégués à imprimer · 4 décembre 2026
+
+Demande du professeur : garder la fiche à cocher des délégués (document « appréciations X3 ») et pouvoir l’imprimer directement, avec le trimestre et le nom et prénom de chaque élève.
+- **Bouton « Fiches des délégués »** dans la barre des onglets du Conseil de classe : une page d’impression avec une fiche par élève (ordre alphabétique), trois par page A4 comme le document d’origine. Chaque fiche porte « NOM et Prénom » rempli, la classe, le trimestre et l’année, la grille Niveau scolaire / Travail / Comportement / Conseils avec ses cases, et la zone « Appréciation / Commentaire ».
+- Choix du trimestre sur la page, et **fiches vierges** en plus (0 à 12) pour un élève arrivé en cours de route. « Imprimer / PDF », puis « Enregistrer au format PDF » pour garder le fichier.
+- La grille est la même liste (`FICHE` dans conseil-rules.js) que celle donnée à l’IA pour tourner les appréciations : les mots lus et les cases imprimées sont toujours identiques.
+Fichiers : screens/fiches-delegues.js (nouveau), app.js, screens/conseil.js, css/conseil.css, nav.js, sw.js. Vérifications : page sur la démonstration (29 fiches, 10 pages, aucune erreur), PDF imprimé par Edge : 6 fiches sur 2 pages.
+
 ## Version 1.47.1 · Conseil de classe : appréciations tournées pour la fiche des délégués · 4 décembre 2026
 
 Demande du professeur : les délégués prennent note pendant le conseil sur une fiche à cases (Niveau scolaire, Travail, Comportement, Conseils). Les appréciations doivent reprendre ces termes dans leur tournure, pour qu’ils cochent facilement quand on les lit.

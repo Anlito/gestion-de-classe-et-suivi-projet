@@ -126,3 +126,27 @@
   .cc-subjects { grid-template-columns: 1fr; }
   .cc-progress { margin-left: 0; }
 }
+
+/* Fiches des délégués (impression, trois par page A4, comme le document « appréciations X3 ») */
+.fd-trim { width: auto; }
+.fd-blanks { flex-direction: row; align-items: center; gap: 6px; font-size: 13px; }
+.fd-blanks .input { width: 64px; height: 38px; }
+.fd-doc { font-family: Arial, 'Liberation Sans', sans-serif; color: #000; }
+.fd-page { padding: 8mm 10mm; display: flex; flex-direction: column; }
+.fd-fiche { height: 91mm; box-sizing: border-box; display: flex; flex-direction: column; gap: 2mm; padding: 2mm 0; }
+.fd-fiche + .fd-fiche { border-top: 1px dashed #888; padding-top: 3mm; }
+.fd-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8mm; font-size: 11pt; }
+.fd-lbl { font-weight: 700; font-size: 10pt; }
+.fd-name strong { font-size: 12pt; }
+.fd-meta { font-size: 9pt; color: #333; white-space: nowrap; }
+.fd-grid { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 9pt; }
+.fd-grid th { font-size: 9pt; font-weight: 700; text-align: center; padding: 1.2mm; border: 1px solid #000; background: #eee; }
+.fd-grid td { border: 1px solid #000; padding: 0 1.5mm; height: 6.2mm; }
+.fd-grid td.fd-box { width: 5.5mm; padding: 0; text-align: center; }
+.fd-box span { display: inline-block; width: 3.4mm; height: 3.4mm; border: 1px solid #000; vertical-align: middle; }
+.fd-comment { flex: 1; display: flex; flex-direction: column; }
+.fd-line { flex: 1; border-bottom: 1px dotted #666; max-height: 7mm; }
+@media print {
+  .fd-page { padding: 0 !important; }
+  .fd-fiche { height: 93mm; }
+}
